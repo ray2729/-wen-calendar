@@ -763,7 +763,7 @@ const inst=y=>EV.flatMap(e=>{
   if(!isRec(e))return [e];
   const out=[],ov=e.overrides&&typeof e.overrides==="object"?e.overrides:{},sk=Array.isArray(e.skip)?e.skip:[];
   const lo=e.start,hi=e.until&&okDate(e.until)?e.until:"9999-12-31",span=recSpan(e);
-  const mk=(k,o,origin)=>{let end;if(span){const d=pd(k);d.setDate(d.getDate()+span);end=key(d)}return {...e,start:k,end,time:o&&typeof o.time==="string"?o.time:e.time,note:o&&typeof o.note==="string"?o.note:e.note,pending:o&&typeof o.pending==="boolean"?o.pending:e.pending,moved:!!o,origin}};
+  const mk=(k,o,origin)=>{let end;if(span){const d=pd(k);d.setDate(d.getDate()+span);end=key(d)}const ot=o&&typeof o.title==="string"&&o.title.trim()?o.title.trim():"";return {...e,start:k,end,title:ot||e.title,short:ot?"":e.short,dayTitle:!!ot,time:o&&typeof o.time==="string"?o.time:e.time,note:o&&typeof o.note==="string"?o.note:e.note,pending:o&&typeof o.pending==="boolean"?o.pending:e.pending,moved:!!o,origin}};
   for(const d of recCands(e,y)){
     const k=key(d);if(k<lo||k>hi||sk.includes(k))continue;
     const o=ov[k]&&typeof ov[k]==="object"?ov[k]:null;
@@ -984,13 +984,22 @@ const syncCopy=el=>{
 function openEdit(id,origin,where){
   const ret=openEdit0(id,origin);if(editing)editing.where=where||"dt";return ret;
 }
+/* 重複項目的編輯：「只改這天」和「每一次都改」各自記住自己的時間、備註、尚未完成，切換時不會把這天的備註寫到每一天 */
+function recScope(v){
+  const d=editing&&editing.d;if(!d||d.scope===v)return;
+  const K=["note","t1","t2","allday","pending"];
+  d["_"+d.scope]=Object.fromEntries(K.map(k=>[k,d[k]]));
+  if(d["_"+v])Object.assign(d,d["_"+v]);
+  d.scope=v;
+}
 function openEdit0(id,origin){
   const b=EV.find(x=>x.id===id);if(!b)return;
   if(isWeekly(b)){
     const day=okDate(origin)?origin:sel;
     const o=b.overrides&&b.overrides[day];
     const [t1,t2]=splitT(o&&typeof o.time==="string"?o.time:b.time);
-    editing={id,rec:true,day,err:"",d:{scope:"day",skip:false,date:o&&okDate(o.date)?o.date:day,title:b.title||"",note:o&&typeof o.note==="string"?o.note:(b.note||""),pending:o&&typeof o.pending==="boolean"?o.pending:!!b.pending,imp:!!b.important,t1,t2,allday:!t1,cat:catOf(b),days:Array.isArray(b.days)&&b.days.length?b.days.slice():[pd(b.start).getDay()],rep:b.repeat,start:b.start,until:b.until||""}};
+    const [a1,a2]=splitT(b.time);
+    editing={id,rec:true,day,err:"",d:{_all:{note:b.note||"",t1:a1,t2:a2,allday:!a1,pending:!!b.pending},scope:"day",skip:false,dtitle:o&&typeof o.title==="string"&&o.title.trim()?o.title.trim():(b.title||""),date:o&&okDate(o.date)?o.date:day,title:b.title||"",note:o&&typeof o.note==="string"?o.note:(b.note||""),pending:o&&typeof o.pending==="boolean"?o.pending:!!b.pending,imp:!!b.important,t1,t2,allday:!t1,cat:catOf(b),days:Array.isArray(b.days)&&b.days.length?b.days.slice():[pd(b.start).getDay()],rep:b.repeat,start:b.start,until:b.until||""}};
     return;
   }
   const [t1,t2]=splitT(b.time);
@@ -1002,9 +1011,10 @@ function recForm(){
   const d=editing.d,day=d.scope==="day";
   const opts=catOpts(d.cat);
   return `<form class="ef" id="ef" autocomplete="off">
-<div class="row seg"><label class="chkl"><input type="radio" name="scope" value="day" data-f="scope" ${day?"checked":""}>只改 ${md(editing.day)}</label><label class="chkl"><input type="radio" name="scope" value="all" data-f="scope" ${day?"":"checked"}>以後每次都改</label></div>
-${day?`<label class="row">移到哪一天（不移就維持 ${md(editing.day)}）<input id="ef-date" type="date" data-f="date" min="${RANGE_MIN}" max="${RANGE_MAX}" value="${esc(d.date)}" ${d.skip?"disabled":""}></label>
-<label class="chkl row"><input id="ef-skip" type="checkbox" data-f="skip" ${d.skip?"checked":""}>這次取消，不上</label>`:`<label class="row">名稱<input id="ef-title" data-f="title" maxlength="60" value="${esc(d.title)}"></label>
+<div class="row seg"><label class="chkl"><input type="radio" name="scope" value="day" data-f="scope" ${day?"checked":""}>只改 ${md(editing.day)}</label><label class="chkl"><input type="radio" name="scope" value="all" data-f="scope" ${day?"":"checked"}>每一次都改（包括之前的）</label></div>
+${day?`<label class="row">名稱（只改 ${md(editing.day)}，其他天不變）<input id="ef-dtitle" data-f="dtitle" maxlength="60" value="${esc(d.dtitle)}" ${d.skip?"disabled":""}></label>
+<label class="row">移到哪一天（不移就維持 ${md(editing.day)}）<input id="ef-date" type="date" data-f="date" min="${RANGE_MIN}" max="${RANGE_MAX}" value="${esc(d.date)}" ${d.skip?"disabled":""}></label>
+<label class="chkl row"><input id="ef-skip" type="checkbox" data-f="skip" ${d.skip?"checked":""}>這次取消，不上</label>`:`<label class="row">名稱（每一天都改；單獨改過名稱的那幾天不變）<input id="ef-title" data-f="title" maxlength="60" value="${esc(d.title)}"></label>
 <label>重複<select id="ef-rep" data-f="rep">${repOpts(d.rep,"不重複（只留開始那天）")}</select></label>
 <label>從哪天開始<input id="ef-rstart" type="date" data-f="start" min="${RANGE_MIN}" max="${RANGE_MAX}" value="${esc(d.start)}"></label>
 ${d.rep==="weekly"?wdRow(d.days,"f"):""}
@@ -1317,7 +1327,7 @@ function srRows(){
       const nx=os.find(o=>o.start>=today),pv=os.filter(o=>o.start<today).pop();
       const lbl=recTxt(e);
       R.push({...base,rep:true,k:"",next:nx?nx.start:"",prev:pv?pv.start:"",hay:hay0+" "+lbl,lbl,meta:[e.time,e.note].filter(Boolean).join("・"),pend:false,done:false});
-      if(isWeekly(e))os.forEach(o=>{if(o.note&&o.note!==e.note)R.push({...base,k:o.start,hay:hay0+" "+lbl+" "+o.note,only:o.note,meta:[lbl,o.time,o.note].filter(Boolean).join("・"),pend:isPending(o),done:isDone(e,o.start)})});
+      if(isWeekly(e))os.forEach(o=>{if((o.note&&o.note!==e.note)||o.dayTitle)R.push({...base,title:o.title,k:o.start,hay:hay0+" "+lbl+" "+(o.dayTitle?o.title+" ":"")+(o.note||""),only:(o.dayTitle?o.title+" ":"")+(o.note&&o.note!==e.note?o.note:""),meta:[lbl,o.time,o.note].filter(Boolean).join("・"),pend:isPending(o),done:isDone(e,o.start)})});
       continue;
     }
     R.push({...base,k:e.start,ke:endOf(e),hay:hay0,meta:[e.time,e.note,tentTxt(e)].filter(Boolean).join("・"),pend:isPending(e),done:isDone(e,e.start)});
@@ -1509,7 +1519,7 @@ const syncDraft=el=>{
   if(!editing||!el.dataset||!el.dataset.f)return;
   const f=el.dataset.f;
   if(f==="wd"){const i=Number(el.value);const s=new Set(editing.d.days);if(el.checked)s.add(i);else s.delete(i);editing.d.days=[...s].sort();return}
-  if(f==="scope"){if(el.checked){editing.d.scope=el.value;editing.err="";renderDetail();renderAgenda()}return}
+  if(f==="scope"){if(el.checked){recScope(el.value);editing.err="";renderDetail();renderAgenda()}return}
   if(f==="rep"){if(editing.d.rep!==el.value){editing.d.rep=el.value;if(el.value==="weekly"&&!editing.d.days.length)editing.d.days=[pd(okDate(editing.d.start)?editing.d.start:sel).getDay()];editing.err="";renderDetail();renderAgenda();const r=$("ef-rep");if(r)r.focus()}return}
   if(f==="tn"||f==="tdel"){const t=editing.d.tries&&editing.d.tries[Number(el.dataset.i)];if(t){if(f==="tn")t.note=el.value;else{t.del=el.checked;const r=el.closest(".tryrow"),n=r&&r.querySelector('[data-f="tn"]');if(n)n.disabled=el.checked}}return}
   editing.d[f]=el.type==="checkbox"?el.checked:el.value;
@@ -1615,6 +1625,8 @@ const onDetailSubmit=async ev=>{
       else if(!d.allday&&d.t2&&d.t2<d.t1)err2="結束時間要比開始時間晚。";
     }
     if(day&&!d.skip&&(!okDate(d.date)||d.date<RANGE_MIN||d.date>RANGE_MAX))err2="請選 2026/1 以後的日期。";
+    const dt=String(d.dtitle||"").trim();
+    if(day&&!d.skip&&!dt)err2="名稱不能空白。";
     if(!day&&!title)err2="名稱不能空白。";
     if(!day&&d.rep==="weekly"&&!d.days.length)err2="每週重複要至少選一天。";
     if(!day&&(!okDate(d.start)||d.start<RANGE_MIN||d.start>RANGE_MAX))err2="開始日期要在 2026/1 以後。";
@@ -1624,7 +1636,7 @@ const onDetailSubmit=async ev=>{
     const tm=d.allday?"":(d.t2?`${d.t1}–${d.t2}`:d.t1);
     let upd;
     if(day&&d.skip)upd={skip:[...new Set([...(Array.isArray(b.skip)?b.skip:[]),editing.day])].sort()};
-    else if(day)upd={overrides:{[editing.day]:{time:tm,date:d.date===editing.day?"":d.date,note:String(d.note||"").trim(),pending:!!d.pending}}};
+    else if(day)upd={overrides:{[editing.day]:{title:dt===b.title?"":dt,time:tm,date:d.date===editing.day?"":d.date,note:String(d.note||"").trim(),pending:!!d.pending}}};
     else upd={title,cat:cv(d.cat),time:tm,note:String(d.note||"").trim(),pending:!!d.pending,important:!!d.imp,start:d.start,repeat:d.rep,until:d.rep&&d.until?d.until:""};
     if(!day&&d.rep==="weekly")upd.days=d.days.slice().sort();
     if(!day&&title!==b.title)upd.short="";
@@ -1640,7 +1652,7 @@ const onDetailSubmit=async ev=>{
       editing=null;
       if(day&&!d.skip&&tm)reflow(d.date,id,tm);
       if(newDay!==sel){sel=newDay;const nd=pd(sel);vy=nd.getFullYear();vm=nd.getMonth();clampView()}
-      all();toast(day?(d.skip?`已取消 ${md(orig)} 的「${b.title}」`:(d.date!==orig?`已把 ${md(orig)} 的「${b.title}」移到 ${md(d.date)}`:`已改 ${md(orig)} 的時間`)):`已更新${recTxt(upd)}「${title}」${upd.until?`（到 ${md(upd.until)}）`:""}`,{path:"events/"+id,data:prev});
+      all();toast(day?(d.skip?`已取消 ${md(orig)} 的「${b.title}」`:(d.date!==orig?`已把 ${md(orig)} 的「${dt}」移到 ${md(d.date)}`:`已更新 ${md(orig)} 的「${dt}」`)):`已更新${recTxt(upd)}「${title}」${upd.until?`（到 ${md(upd.until)}）`:""}`,{path:"events/"+id,data:prev});
     }
     return;
   }
@@ -2241,7 +2253,7 @@ $("agenda").addEventListener("click",ev=>{
     const id=eb.dataset.id,row=eb.closest(".ag[data-agk]"),k=row?row.dataset.agk:"";
     copying=null;adding=null;
     if(editing&&editing.where==="ag"&&editing.id===id&&editing.agk===k)editing=null;
-    else{openEdit(id,"","ag");if(editing){editing.agk=k;if(editing.rec){editing.d.scope="all"}}}
+    else{openEdit(id,"","ag");if(editing){editing.agk=k;if(editing.rec)recScope("all")}}
     renderAgenda();renderDetail();const t=$("ef-title");if(t)t.focus();return;
   }
   if(eb&&eb.dataset.act==="ef-cancel"){editing=null;renderAgenda();renderDetail();return}
