@@ -290,6 +290,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .ef .acts{display:flex;justify-content:flex-end;gap:8px}
 .ef .pri{height:40px;padding:0 18px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
 .tape.done b,.tape.done{text-decoration:line-through;opacity:.55}
+.tape.later{opacity:.5}
+.ltmark{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-top:2px;font-size:16px;color:var(--mute)}
+.ev .ti.later{color:var(--mute);font-weight:400}
+.ef .lsec{font-size:14px;font-weight:600;color:var(--ink);border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.ef .tryrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .sub{font-size:14px;color:var(--mute);margin:12px 0 2px}
 .rows{list-style:none;margin:0;padding:0}
 .rows li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
@@ -836,11 +841,11 @@ function tapes(k,dow,dom){
   const day=doneLast(sortDay(CUR.filter(e=>covers(e,k)&&vis(e)),k),k);
   const MAX=3,extra=day.length-MAX;
   return day.slice(0,MAX).map(e=>{
-    const star=(isPending(e)?"！":"")+(e.important?"★":"");
+    const star=(isLater(e)?"↪":"")+(isPending(e)?"！":"")+(e.important?"★":"");
     const lab=`<span class="full">${star}${esc(e.title)}</span><span class="short">${star}${esc(e.short||e.title)}</span>`;
     const ranged=e.end&&e.end!==e.start;
     const first=!ranged||k===e.start||dow===0||dom===1;
-    const cls=["tape",e.kind==="due"?"solid":"",e.important?"imp":"",isPending(e)?"pend":"",e.tentative?"tent":"",isDone(e,k)?"done":"",k===e.start?"l":"",k===endOf(e)?"r":"",went(e,k)?"":"skip",ranged&&first?"span":""].join(" ");
+    const cls=["tape",e.kind==="due"?"solid":"",e.important?"imp":"",isPending(e)?"pend":"",e.tentative?"tent":"",isDone(e,k)?"done":"",isLater(e)?"later":"",k===e.start?"l":"",k===endOf(e)?"r":"",went(e,k)?"":"skip",ranged&&first?"span":""].join(" ");
     return `<div class="${cls}" style="${tv(catOf(e))}">${first?`<b>${lab}</b>`:"&nbsp;"}</div>`;
   }).join("")+(extra>0?`<div class="more">+${extra}<span class="full"> 件</span></div>`:"");
 }
@@ -880,7 +885,9 @@ function rowsHTML(list,kind,where,sched,move){
 }
 
 let DX={};
-const needsDone=(e,k)=>!["holiday","bday"].includes(catOf(e))&&!e.tentative&&!e.ignorePend&&went(e,k);
+const isLater=e=>!!(e&&e.later&&okDate(e.later.to));
+const laterKid=a=>EV.find(x=>x.laterFrom===a.id);
+const needsDone=(e,k)=>!["holiday","bday"].includes(catOf(e))&&!e.tentative&&!e.ignorePend&&!isLater(e)&&went(e,k);
 const dayLeft=(list,k)=>list.filter(e=>covers(e,k)&&needsDone(e,k)&&!isDone(e,k)).length+CH.filter(c=>c.date===k&&!c.done).length;
 const hasOv=k=>Object.prototype.hasOwnProperty.call(DX,k);
 const hasX=(k,list)=>hasOv(k)?DX[k]:(k<today&&dayLeft(list,k)===0);
@@ -891,9 +898,9 @@ const tentTxt=e=>e.tentative?(!e.fromMaybe&&["fun","bday","holiday"].includes(ca
 const isDone=(e,k)=>Array.isArray(e.doneDays)&&e.doneDays.includes(k);
 const AUTO_PEND=new Set(["major","school","chore","work"]);
 const autoPend=c=>AUTO_PEND.has(c)||CATS.some(x=>x.key===c&&x.custom&&x.pend);
-const isPending=e=>!isDone(e,e.start)&&!e.ignorePend&&(!!e.pending||(autoPend(catOf(e))&&!e.repeat&&!isRange(e)&&!e.tentative&&e.start<today));
+const isPending=e=>!isDone(e,e.start)&&!e.ignorePend&&!isLater(e)&&(!!e.pending||(autoPend(catOf(e))&&!e.repeat&&!isRange(e)&&!e.tentative&&e.start<today));
 const splitT=t=>{const m=String(t||"").match(/(\d{1,2}:\d{2})(?:\s*[–\-~]\s*(\d{1,2}:\d{2}))?/);return m?[m[1].padStart(5,"0"),m[2]?m[2].padStart(5,"0"):""]:["",""]};
-let editing=null,copying=null,ie=null,adding=null;
+let editing=null,copying=null,ie=null,adding=null,latering=null;
 function addForm(){
   const d=adding.d;
   return `<form class="ef" id="af" autocomplete="off">
@@ -948,6 +955,18 @@ ${c.err?`<p class="err row" role="alert">${esc(c.err)}</p>`:""}
 <div class="acts row"><button type="button" class="eb" data-act="cf-cancel">取消</button><button type="submit" class="pri">複製</button></div>
 </form>`;
 }
+function laterForm(e){
+  const c=latering;
+  return `<form class="ef" id="lf" autocomplete="off">
+<p class="hint row" style="margin:0">${md(e.start)} 這筆會留著，記下這次的狀況；同一件事會放到你選的那天。</p>
+<label class="row">這次的狀況（可不填）<input id="lf-note" data-l="note" maxlength="80" placeholder="例如：去了但沒買到" value="${esc(c.note)}"></label>
+<label>改到哪天<input id="lf-to" type="date" data-l="to" min="${RANGE_MIN}" max="${RANGE_MAX}" value="${esc(c.to)}"></label>
+<label>最晚哪天前要完成（可不填）<input id="lf-by" type="date" data-l="by" min="${esc(okDate(c.to)?c.to:RANGE_MIN)}" max="${RANGE_MAX}" value="${esc(c.by)}"></label>
+${c.err?`<p class="err row" role="alert">${esc(c.err)}</p>`:""}
+<div class="acts row"><button type="button" class="eb" data-act="lf-cancel">取消</button><button type="submit" class="pri">改期</button></div>
+</form>`;
+}
+const syncLater=el=>{if(!latering||!el.dataset||!el.dataset.l)return;latering[el.dataset.l]=el.value;if(el.dataset.l==="to"&&okDate(el.value)){const b=$("lf-by");if(b)b.min=el.value}};
 const syncCopy=el=>{
   if(!copying||!el.dataset||!el.dataset.c)return;const a=el.dataset.c;
   if(a==="wd"){const i=Number(el.value),st=new Set(copying.days);if(el.checked)st.add(i);else st.delete(i);copying.days=[...st].sort();copying.daysTouched=true;return}
@@ -976,6 +995,8 @@ function openEdit0(id,origin){
   }
   const [t1,t2]=splitT(b.time);
   editing={id,ranged:isRange(b),err:"",d:{title:b.title||"",note:b.note||"",pending:!!b.pending,imp:!!b.important,tent:!!b.tentative,start:b.start,end:b.end||"",t1,t2,allday:!t1,cat:catOf(b),rep:"",until:"",days:[pd(b.start).getDay()]}};
+  const lk=laterKid(b);
+  Object.assign(editing.d,{lnote:isLater(b)?(b.later.note||""):"",lto:isLater(b)?b.later.to:"",lby:lk&&okDate(lk.by)?lk.by:"",lcancel:false,by:okDate(b.by)?b.by:"",tries:Array.isArray(b.tries)?b.tries.map(t=>({date:t.date,note:t.note||"",del:false})):[]});
 }
 function recForm(){
   const d=editing.d,day=d.scope==="day";
@@ -999,6 +1020,26 @@ ${editing.err?`<p class="err row" role="alert">${esc(editing.err)}</p>`:""}
 <div class="acts row"><button type="button" class="eb" data-act="ef-cancel">取消</button><button type="submit" class="pri">儲存</button></div>
 </form>`;
 }
+function laterFields(){
+  const b=EV.find(x=>x.id===editing.id);if(!b)return "";
+  const d=editing.d;let h="";
+  if(isLater(b)){
+    const k=laterKid(b),lock=!!k&&(isDone(k,k.start)||isLater(k));
+    h+=`<div class="row lsec">改期</div>
+<label class="row">這次的狀況<input id="ef-lnote" data-f="lnote" maxlength="80" placeholder="例如：去了但沒買到" value="${esc(d.lnote)}" ${d.lcancel?"disabled":""}></label>
+<label>改到哪天<input id="ef-lto" type="date" data-f="lto" min="${RANGE_MIN}" max="${RANGE_MAX}" value="${esc(d.lto)}" ${d.lcancel||lock?"disabled":""}></label>
+<label>最晚哪天前要完成（可不填）<input id="ef-lby" type="date" data-f="lby" min="${RANGE_MIN}" max="${RANGE_MAX}" value="${esc(d.lby)}" ${d.lcancel?"disabled":""}></label>
+${!k?`<p class="hint row" style="margin:0">${md(b.later.to)} 那筆已經刪掉了；按儲存會在改到的那天重新加一筆。</p>`:""}
+${lock?`<p class="hint row" style="margin:0">${md(k.start)} 那筆已經${isDone(k,k.start)?"完成":"再改期"}，所以不能改日期，也不能取消改期。</p>`:`<label class="chkl row"><input id="ef-lcancel" type="checkbox" data-f="lcancel" ${d.lcancel?"checked":""}>取消改期（這筆恢復成原本${k?`，並刪掉 ${md(k.start)} 那筆`:""}）</label>`}`;
+  }
+  if(d.tries.length||d.by||b.laterFrom){
+    h+=`<div class="row lsec">之前的紀錄</div>`;
+    d.tries.forEach((t,i)=>{h+=`<div class="row tryrow"><label>${md(t.date)}（${wd(t.date)}）的狀況<input data-f="tn" data-i="${i}" maxlength="80" placeholder="可不填" value="${esc(t.note)}" ${t.del?"disabled":""}></label><label class="chkl"><input type="checkbox" data-f="tdel" data-i="${i}" ${t.del?"checked":""}>刪掉這筆紀錄</label></div>`});
+    if(!d.tries.length)h+=`<p class="hint row" style="margin:0">沒有之前的紀錄。</p>`;
+    if(!isLater(b))h+=`<label class="row">最晚哪天前要完成（可不填）<input id="ef-by" type="date" data-f="by" min="${RANGE_MIN}" max="${RANGE_MAX}" value="${esc(d.by)}"></label>`;
+  }
+  return h;
+}
 function editForm(e){
   if(editing.rec)return recForm();
   const d=editing.d;
@@ -1018,6 +1059,7 @@ ${d.rep==="weekly"?wdRow(d.days,"f"):""}
 <label class="chkl row"><input id="ef-imp" type="checkbox" data-f="imp" ${d.imp?"checked":""}>★ 超重要（月曆上加粗框、標 ★）</label>
 <label class="chkl row"><input id="ef-pend" type="checkbox" data-f="pending" ${d.pending?"checked":""}>標成「尚未完成」</label>
 <label class="chkl row"><input id="ef-tent" type="checkbox" data-f="tent" ${d.tent?"checked":""}>不一定（月曆上用虛線框，過了沒打勾也不會列進「尚未完成」）</label>
+${laterFields()}
 ${editing.err?`<p class="err row" role="alert">${esc(editing.err)}</p>`:""}
 <div class="acts row"><button type="button" class="eb" data-act="ef-cancel">取消</button><button type="submit" class="pri">儲存</button></div>
 </form>`;
@@ -1061,10 +1103,14 @@ function renderDetail(){
       const extra=[isPending(e)?"！尚未完成":"",e.important?"★ 超重要":"",CAT[catOf(e)],tentTxt(e),isRec(e)?recTxt(e)+(e.until?`・到 ${md(e.until)}`:"")+(e.origin&&e.origin!==e.start?`・從 ${md(e.origin)} 移過來`:(e.moved?"・這次有調整":"")):"",
         isRange(e)?`活動期間 ${md(e.start)}–${md(e.end)}`:"",
         isRange(e)&&Array.isArray(e.attend)?(went(e,sel)?"這天有參加":"這天沒參加"):"",
-        Array.isArray(e.prep)?`提早做 ${(e.prepDone||[]).length}/${e.prep.length}`:""].filter(Boolean).join("・");
-      let r=`<div class="ev"><input type="checkbox" data-act="ev-done" data-id="${esc(e.id)}" ${dn?"checked":""} ${canWrite?"":"disabled"} aria-label="完成，加刪除線"><div><div class="tm">${dot(catOf(e))}${esc(timeLabel(e))}</div><div class="ti ${dn?"done":""}">${esc(e.title)}${e.note?"（"+esc(e.note)+"）":""}</div><div class="prog" style="margin:0">${esc(extra)}</div></div>${canWrite?`<div class="ebs"><button class="eb" type="button" data-act="ev-edit" data-id="${esc(e.id)}" data-o="${esc(e.origin||"")}">${editing&&editing.id===e.id&&editing.where!=="ag"?"收起":"編輯"}</button><button class="eb" type="button" data-act="ev-copy" data-id="${esc(e.id)}" data-k="${esc(e.start)}" data-t="${esc(e.time||"")}">${copying&&copying.id===e.id?"收起":"複製"}</button><button class="eb del" type="button" data-act="ev-del" data-id="${esc(e.id)}" data-o="${esc(e.origin||"")}" data-k="${esc(e.start)}">刪除</button></div>${list.length>1?`<div class="mvs"><button class="eb mv" type="button" data-act="ev-up" data-id="${esc(e.id)}" ${ix===0||isDone(list[ix-1],sel)!==dn||!canSwap(list[ix-1],e)?"disabled":""} aria-label="往上移">↑</button><button class="eb mv" type="button" data-act="ev-down" data-id="${esc(e.id)}" ${ix===list.length-1||isDone(list[ix+1],sel)!==dn||!canSwap(list[ix+1],e)?"disabled":""} aria-label="往下移">↓</button></div>`:""}`:""}</div>`;
+        Array.isArray(e.prep)?`提早做 ${(e.prepDone||[]).length}/${e.prep.length}`:"",
+        isLater(e)?`↪ 改到 ${md(e.later.to)}（${wd(e.later.to)}）${e.later.note?"：這次"+e.later.note:""}`:"",
+        Array.isArray(e.tries)&&e.tries.length?"之前試過："+e.tries.map(t=>md(t.date)+(t.note?" "+t.note:"")).join("；"):"",
+        okDate(e.by)?`最晚 ${md(e.by)}（${wd(e.by)}）前要完成`:""].filter(Boolean).join("・");
+      let r=`<div class="ev">${isLater(e)?`<span class="ltmark" role="img" aria-label="已改期" title="已改期">↪</span>`:`<input type="checkbox" data-act="ev-done" data-id="${esc(e.id)}" ${dn?"checked":""} ${canWrite?"":"disabled"} aria-label="完成，加刪除線">`}<div><div class="tm">${dot(catOf(e))}${esc(timeLabel(e))}</div><div class="ti ${dn?"done":""} ${isLater(e)?"later":""}">${esc(e.title)}${e.note?"（"+esc(e.note)+"）":""}</div><div class="prog" style="margin:0">${esc(extra)}</div></div>${canWrite?`<div class="ebs"><button class="eb" type="button" data-act="ev-edit" data-id="${esc(e.id)}" data-o="${esc(e.origin||"")}">${editing&&editing.id===e.id&&editing.where!=="ag"?"收起":"編輯"}</button><button class="eb" type="button" data-act="ev-copy" data-id="${esc(e.id)}" data-k="${esc(e.start)}" data-t="${esc(e.time||"")}">${copying&&copying.id===e.id?"收起":"複製"}</button>${!isRec(e)&&!isRange(e)&&!dn&&!isLater(e)?`<button class="eb" type="button" data-act="ev-later" data-id="${esc(e.id)}">${latering&&latering.id===e.id?"收起":"改期"}</button>`:""}<button class="eb del" type="button" data-act="ev-del" data-id="${esc(e.id)}" data-o="${esc(e.origin||"")}" data-k="${esc(e.start)}">刪除</button></div>${list.length>1?`<div class="mvs"><button class="eb mv" type="button" data-act="ev-up" data-id="${esc(e.id)}" ${ix===0||isDone(list[ix-1],sel)!==dn||!canSwap(list[ix-1],e)?"disabled":""} aria-label="往上移">↑</button><button class="eb mv" type="button" data-act="ev-down" data-id="${esc(e.id)}" ${ix===list.length-1||isDone(list[ix+1],sel)!==dn||!canSwap(list[ix+1],e)?"disabled":""} aria-label="往下移">↓</button></div>`:""}`:""}</div>`;
       if(editing&&editing.id===e.id&&editing.where!=="ag")r+=editForm(e);
       if(copying&&copying.id===e.id)r+=copyForm();
+      if(latering&&latering.id===e.id)r+=laterForm(e);
       if(delAsk&&delAsk.id===e.id&&delAsk.day===(e.origin||e.start)){const dy=delAsk.day;r+=`<div class="delask" role="group" aria-label="要刪除哪些"><p>「${esc(e.title)}」是${esc(recTxt(e))}重複的項目，要刪除哪些？</p><div class="dabtns"><button class="eb" type="button" data-act="del-one" data-id="${esc(e.id)}" data-day="${dy}">只刪 ${md(dy)} 這次</button><button class="eb" type="button" data-act="del-after" data-id="${esc(e.id)}" data-day="${dy}">${md(dy)} 和之後都刪</button><button class="eb del" type="button" data-act="del-all" data-id="${esc(e.id)}" data-day="${dy}">全部刪掉（包含以前的）</button><button class="eb" type="button" data-act="del-cancel">取消</button></div></div>`}
       return r;
     }).join("")+`</div>`;
@@ -1096,14 +1142,14 @@ function renderAgenda(){
     const ranged=e.end&&e.end!==e.start;
     const d=ranged?`${md(e.start)}–${pd(e.end).getDate()}`:md(e.start);
     const w=ranged?`${wd(e.start)}–${wd(e.end).slice(1)}`:wd(e.start);
-    const meta=[e.time,e.note,Array.isArray(e.attend)?"有參加 "+e.attend.map(md).join("、"):"",tentTxt(e),isRec(e)?recTxt(e):""].filter(Boolean).map(esc).join("・");
+    const meta=[e.time,e.note,Array.isArray(e.attend)?"有參加 "+e.attend.map(md).join("、"):"",tentTxt(e),isRec(e)?recTxt(e):"",isLater(e)?"↪ 改到 "+md(e.later.to)+(e.later.note?"："+e.later.note:""):"",okDate(e.by)?"最晚 "+md(e.by)+" 前":""].filter(Boolean).map(esc).join("・");
     return `<div class="ag ${endOf(e)<today?"past":""}${o?"":" col"}" data-agk="${esc(agKey(e))}" tabindex="0" role="button" aria-expanded="${o}"><div><div class="d">${d}</div><div class="w">${w}</div></div><div><div class="t"${done?' style="text-decoration:line-through;color:var(--mute);font-weight:400"':""}>${car(o)}${dot(catOf(e))}${e.important?"★ ":""}${esc(e.title)}</div>${meta?`<div class="m">${meta}</div>`:""}</div>${canWrite?`<span class="ra"><button class="x" type="button" data-act="ag-edit" data-id="${esc(e.id)}" aria-label="編輯">✎</button><button class="x" type="button" data-act="ag-del" data-id="${esc(e.id)}" data-o="${esc(e.origin||"")}" data-k="${esc(e.start)}" aria-label="刪除">×</button></span>`:"<span></span>"}</div>${agEd(e)}`;
   };
   AG_KEYS=[...rec,...list].map(agKey);
   el.innerHTML=`<div class="agctl"><button class="mb2" type="button" data-agall="1">全部展開</button><button class="mb2" type="button" data-agall="0">全部收起</button></div>`+rec.map(recRow).join("")+list.map(agRow).join("");
 }
 let prepOpen=false,sugOpen=false,armDel=null;
-const linkOf=(e,i)=>EV.find(x=>x.prepOf&&x.prepOf.ev===e.id&&x.prepOf.t===e.prep[i]);
+const linkOf=(e,i)=>EV.find(x=>x.prepOf&&!isLater(x)&&x.prepOf.ev===e.id&&x.prepOf.t===e.prep[i])||EV.find(x=>x.prepOf&&x.prepOf.ev===e.id&&x.prepOf.t===e.prep[i]);
 const visI=e=>(e.prep||[]).map((_,i)=>i).filter(i=>!linkOf(e,i));
 const stepTitle=(e,step)=>`${e.short||e.title}：${step}`;
 /* 整組日期：還沒做完的步驟全部排在同一天時，回傳那一天 */
@@ -1265,7 +1311,7 @@ function srRows(){
   const cn=c=>CAT[cv(c)]||"";
   for(const e of EV){
     const c=catOf(e),base={src:"ev",id:e.id,cat:c,title:e.title||"",imp:!!e.important};
-    const hay0=[e.title,e.short,e.note,cn(c),e.important?"超重要":"",tentTxt(e),e.time].filter(Boolean).join(" ");
+    const hay0=[e.title,e.short,e.note,cn(c),e.important?"超重要":"",tentTxt(e),e.time,isLater(e)?"改期 "+(e.later.note||""):"",Array.isArray(e.tries)?e.tries.map(t=>"試過 "+(t.note||"")).join(" "):""].filter(Boolean).join(" ");
     if(e.repeat){
       const os=(occ[e.id]||[]).sort((a,b)=>a.start.localeCompare(b.start));
       const nx=os.find(o=>o.start>=today),pv=os.filter(o=>o.start<today).pop();
@@ -1364,7 +1410,7 @@ function toast(msg,undo){
   clearTimeout(tTimer);tTimer=setTimeout(()=>{$("toast").hidden=true;lastDel=null},6000);
 }
 
-grid.addEventListener("click",ev=>{const c=ev.target.closest("button.cell");if(!c)return;sel=c.dataset.k;editing=null;copying=null;adding=null;renderGrid();renderDetail()});
+grid.addEventListener("click",ev=>{const c=ev.target.closest("button.cell");if(!c)return;sel=c.dataset.k;editing=null;copying=null;adding=null;latering=null;renderGrid();renderDetail()});
 $("pending").addEventListener("click",ev=>{
   const b=ev.target.closest("button[data-go]");if(!b)return;
   sel=b.dataset.go;editing=null;copying=null;const nd=pd(sel);vy=nd.getFullYear();vm=nd.getMonth();clampView();
@@ -1413,10 +1459,10 @@ async function delEvent(id,origin,k,mode){
 }
 dinfo.addEventListener("click",ev=>{
   const b=ev.target.closest("button[data-act]");if(!b)return;
-  if(b.dataset.act==="ev-edit"){copying=null;if(editing&&editing.id===b.dataset.id&&editing.where!=="ag")editing=null;else openEdit(b.dataset.id,b.dataset.o);renderDetail();renderAgenda();const t=$("ef-title");if(t)t.focus()}
+  if(b.dataset.act==="ev-edit"){copying=null;latering=null;if(editing&&editing.id===b.dataset.id&&editing.where!=="ag")editing=null;else openEdit(b.dataset.id,b.dataset.o);renderDetail();renderAgenda();const t=$("ef-title");if(t)t.focus()}
   else if(b.dataset.act==="ef-cancel"){editing=null;renderDetail()}
   else if(b.dataset.act==="ev-copy"){
-    editing=null;
+    editing=null;latering=null;
     if(copying&&copying.id===b.dataset.id)copying=null;
     else{const base=EV.find(x=>x.id===b.dataset.id);if(base){
       const ot=isRec(base)?(b.dataset.t||""):(base.time||""),[o1,o2]=splitT(ot),dk=b.dataset.k,span=isRange(base)?Math.round((pd(base.end)-pd(base.start))/864e5):0;
@@ -1426,7 +1472,14 @@ dinfo.addEventListener("click",ev=>{
     renderDetail();const t=$("cf-date");if(t)t.focus();
   }
   else if(b.dataset.act==="cf-cancel"){copying=null;renderDetail()}
-  else if(b.dataset.act==="ev-add"){editing=null;copying=null;adding={err:"",d:{title:"",cat:"school",t1:"",t2:"",note:"",end:"",imp:false,rep:"",until:"",days:[pd(sel).getDay()]}};renderDetail();const t=$("af-title");if(t)t.focus()}
+  else if(b.dataset.act==="ev-later"){
+    editing=null;copying=null;adding=null;delAsk=null;
+    if(latering&&latering.id===b.dataset.id)latering=null;
+    else{const base=EV.find(x=>x.id===b.dataset.id);if(base){const d=pd(base.start<today?today:base.start);d.setDate(d.getDate()+1);latering={id:base.id,note:"",to:key(d),by:okDate(base.by)?base.by:"",err:""}}}
+    renderDetail();const t=$("lf-note");if(t)t.focus();
+  }
+  else if(b.dataset.act==="lf-cancel"){latering=null;renderDetail()}
+  else if(b.dataset.act==="ev-add"){editing=null;copying=null;latering=null;adding={err:"",d:{title:"",cat:"school",t1:"",t2:"",note:"",end:"",imp:false,rep:"",until:"",days:[pd(sel).getDay()]}};renderDetail();const t=$("af-title");if(t)t.focus()}
   else if(b.dataset.act==="af-cancel"){adding=null;renderDetail()}
   else if(b.dataset.act==="ev-del"){delEvent(b.dataset.id,b.dataset.o,b.dataset.k)}
   else if(b.dataset.act==="del-one"){delEvent(b.dataset.id,b.dataset.day,b.dataset.day,"one")}
@@ -1458,7 +1511,9 @@ const syncDraft=el=>{
   if(f==="wd"){const i=Number(el.value);const s=new Set(editing.d.days);if(el.checked)s.add(i);else s.delete(i);editing.d.days=[...s].sort();return}
   if(f==="scope"){if(el.checked){editing.d.scope=el.value;editing.err="";renderDetail();renderAgenda()}return}
   if(f==="rep"){if(editing.d.rep!==el.value){editing.d.rep=el.value;if(el.value==="weekly"&&!editing.d.days.length)editing.d.days=[pd(okDate(editing.d.start)?editing.d.start:sel).getDay()];editing.err="";renderDetail();renderAgenda();const r=$("ef-rep");if(r)r.focus()}return}
+  if(f==="tn"||f==="tdel"){const t=editing.d.tries&&editing.d.tries[Number(el.dataset.i)];if(t){if(f==="tn")t.note=el.value;else{t.del=el.checked;const r=el.closest(".tryrow"),n=r&&r.querySelector('[data-f="tn"]');if(n)n.disabled=el.checked}}return}
   editing.d[f]=el.type==="checkbox"?el.checked:el.value;
+  if(f==="lcancel"){const b=EV.find(x=>x.id===editing.id),k=b&&laterKid(b),lock=!!k&&(isDone(k,k.start)||isLater(k));["ef-lnote","ef-lby"].forEach(i=>{const x=$(i);if(x)x.disabled=el.checked});const t=$("ef-lto");if(t)t.disabled=el.checked||lock}
   if(f==="allday"||f==="skip"){const off=editing.d.allday||editing.d.skip;["ef-t1","ef-t2"].forEach(i=>{const x=$(i);if(x)x.disabled=off});const a=$("ef-allday");if(a)a.disabled=!!editing.d.skip;const dt=$("ef-date");if(dt)dt.disabled=!!editing.d.skip}
 };
 dinfo.addEventListener("input",ev=>syncDraft(ev.target));
@@ -1479,8 +1534,8 @@ const syncAdd=el=>{
   if(a==="rep"){if(adding.d.rep!==el.value){adding.d.rep=el.value;adding.err="";renderDetail();const r=$("af-rep");if(r)r.focus()}return}
   adding.d[a]=el.type==="checkbox"?el.checked:el.value;
 };
-dinfo.addEventListener("input",ev=>{const el=ev.target;syncCopy(el);syncAdd(el)});
-dinfo.addEventListener("change",ev=>{syncCopy(ev.target);syncAdd(ev.target)});
+dinfo.addEventListener("input",ev=>{const el=ev.target;syncCopy(el);syncAdd(el);syncLater(el)});
+dinfo.addEventListener("change",ev=>{syncCopy(ev.target);syncAdd(ev.target);syncLater(ev.target)});
 const onDetailSubmit=async ev=>{
   ev.preventDefault();
   if(ev.target.classList&&ev.target.classList.contains("ief"))return;
@@ -1502,6 +1557,24 @@ const onDetailSubmit=async ev=>{
     const note=String(d.note||"").trim();if(note)data.note=note;
     const ref=db.collection("events").doc();
     if(await write(()=>ref.set(data))){adding=null;all();toast(data.repeat?`已新增「${title}」（${recTxt(data)}${data.until?"，到 "+md(data.until):""}）`:data.end?`已新增「${title}」（${md(sel)}–${md(data.end)}）`:`已新增「${title}」`,{path:"events/"+ref.id,del:true})}
+    return;
+  }
+  if(ev.target.id==="lf"){
+    ev.preventDefault();if(!latering||!db)return;
+    const c=latering,b=EV.find(x=>x.id===c.id);if(!b){latering=null;renderDetail();return}
+    const fail=m=>{c.err=m;renderDetail()};
+    if(!okDate(c.to)||c.to<RANGE_MIN||c.to>RANGE_MAX)return fail("請選要改到哪一天。");
+    if(c.to===b.start)return fail("要選跟 "+md(b.start)+" 不一樣的日期。");
+    if(c.by&&(!okDate(c.by)||c.by<c.to))return fail("最晚完成的日期要在 "+md(c.to)+" 或之後。");
+    const note=String(c.note||"").trim(),now=new Date().toISOString();
+    const {id:_i,doneDays:_d,later:_l,pending:_p,ignorePend:_ig,at:_a,attend:_at,end:_e,by:_b,...rest}=b;
+    const data=Object.assign(JSON.parse(JSON.stringify(rest)),{start:c.to,at:now,tries:[...(Array.isArray(b.tries)?b.tries:[]),{date:b.start,note}],laterFrom:b.id});
+    if(c.by)data.by=c.by;
+    const {id:_j,...prev}=b,ref=db.collection("events").doc();
+    if(!(await write(()=>ref.set(data))))return;
+    if(!(await write(()=>db.doc("events/"+b.id).update({later:{to:c.to,note,at:now},pending:false}))))return;
+    latering=null;all();
+    toast(`已把「${b.title}」改到 ${md(c.to)}（${wd(c.to)}）`,{ops:[{path:"events/"+ref.id,del:true},{path:"events/"+b.id,data:prev}]});
     return;
   }
   if(ev.target.id==="cf"){
@@ -1581,6 +1654,14 @@ const onDetailSubmit=async ev=>{
   else if(d.rep&&d.until&&(!okDate(d.until)||d.until<d.start))err="重複到哪天要在開始日期之後。";
   else if(!d.allday&&!d.t1)err="請填開始時間，或勾選整天。";
   else if(!d.allday&&d.t2&&d.t2<d.t1)err="結束時間要比開始時間晚。";
+  const lb=isLater(b),kid=lb?laterKid(b):null,klock=!!kid&&(isDone(kid,kid.start)||isLater(kid));
+  if(!err&&lb&&!d.lcancel){
+    if(d.rep)err="改期的項目不能設重複；要設重複請先勾「取消改期」。";
+    else if(!okDate(d.lto))err="請選要改到哪一天。";
+    else if(d.lto===d.start)err="改到的日期要跟 "+md(d.start)+" 不一樣。";
+    else if(d.lby&&(!okDate(d.lby)||d.lby<d.lto))err="最晚完成的日期要在 "+md(d.lto)+" 或之後。";
+  }
+  if(!err&&!lb&&d.by&&(!okDate(d.by)||d.by<d.start))err="最晚完成的日期要在 "+md(d.start)+" 或之後。";
   if(err){editing.err=err;renderDetail();renderAgenda();return}
   const upd={title,start:d.start,cat:cv(d.cat),time:d.allday?"":(d.t2?`${d.t1}–${d.t2}`:d.t1),note:String(d.note||"").trim(),pending:!!d.pending,tentative:!!d.tent,important:!!d.imp};
   if(title!==b.title)upd.short="";
@@ -1588,11 +1669,50 @@ const onDetailSubmit=async ev=>{
   upd.end=okDate(d.end)&&d.end>d.start?d.end:"";
   if(d.rep){upd.repeat=d.rep;upd.until=d.until||"";if(d.rep==="weekly")upd.days=d.days.slice().sort()}
   const {id,...prev}=b;
-  if(await write(()=>db.doc("events/"+id).update(upd))){
+  const now=new Date().toISOString(),clone=o=>JSON.parse(JSON.stringify(o));
+  const nb=Object.assign(clone(prev),upd);
+  const tries=d.tries.filter(t=>!t.del).map(t=>({date:t.date,note:String(t.note||"").trim()}));
+  if(tries.length)nb.tries=tries;else delete nb.tries;
+  if(!lb){if(d.by)nb.by=d.by;else delete nb.by}
+  const more=[],undo=[{path:"events/"+id,data:prev}];
+  let msg=`已更新「${title}」`;
+  if(lb){
+    const lnote=String(d.lnote||"").trim();
+    if(d.lcancel){
+      delete nb.later;
+      if(kid&&!klock){more.push({path:"events/"+kid.id,del:true});const {id:_k,...pk}=kid;undo.push({path:"events/"+kid.id,data:pk})}
+      msg=`已取消改期，「${title}」恢復成原本`;
+    }else{
+      nb.later={to:d.lto,note:lnote,at:(b.later&&b.later.at)||now};
+      if(kid){
+        const {id:_k,...pk}=kid,nk=clone(pk);
+        if(!klock)nk.start=d.lto;
+        if(d.lby)nk.by=d.lby;else delete nk.by;
+        if(Array.isArray(nk.tries)){const t=nk.tries.find(t=>t.date===b.start);if(t){t.date=d.start;t.note=lnote}}
+        if(JSON.stringify(nk)!==JSON.stringify(pk)){more.push({path:"events/"+kid.id,data:nk});undo.push({path:"events/"+kid.id,data:pk})}
+      }else{
+        const {doneDays:_d,later:_l,pending:_p,ignorePend:_ig,at:_a,attend:_at,end:_e,by:_b,repeat:_r,until:_u,days:_ds,skip:_s,overrides:_o,...rest}=nb;
+        const nk=Object.assign(clone(rest),{start:d.lto,at:now,tries:[...tries,{date:d.start,note:lnote}],laterFrom:id});
+        if(d.lby)nk.by=d.lby;
+        const ref=db.collection("events").doc();more.push({path:"events/"+ref.id,data:nk});undo.push({path:"events/"+ref.id,del:true});
+      }
+    }
+  }
+  if(b.laterFrom){
+    const par=EV.find(x=>x.id===b.laterFrom);
+    if(par&&isLater(par)){
+      const {id:_p,...pp}=par,np=clone(pp);
+      if(nb.start!==b.start&&np.later.to===b.start)np.later.to=nb.start;
+      const t=tries.find(t=>t.date===par.start);if(t)np.later.note=t.note;
+      if(JSON.stringify(np)!==JSON.stringify(pp)){more.push({path:"events/"+par.id,data:np});undo.push({path:"events/"+par.id,data:pp})}
+    }
+  }
+  if(await write(()=>db.doc("events/"+id).set(nb))){
+    for(const o of more){if(!(await write(()=>o.del?db.doc(o.path).delete():db.doc(o.path).set(o.data))))break}
     editing=null;
     if(upd.time!==b.time&&upd.time)reflow(upd.start,id,upd.time);
     if(!covers({start:upd.start,end:upd.end},sel)){sel=upd.start;const nd=pd(sel);vy=nd.getFullYear();vm=nd.getMonth()}
-    all();toast(`已更新「${title}」`,{path:"events/"+id,data:prev});
+    all();toast(msg,undo.length>1?{ops:undo}:undo[0]);
   }
 };
 dinfo.addEventListener("submit",onDetailSubmit);
