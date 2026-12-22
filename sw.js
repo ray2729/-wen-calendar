@@ -1,12 +1,12 @@
-/* 文的行事曆：讓網頁可以離線打開。資料不會經過這裡，只快取網頁本身和字型。 */
-const V="wen-cal-d74d76e561";
-const FONTS="wen-cal-fonts";
+/* 行事曆：讓網頁可以離線打開。資料不會經過這裡，只快取網頁本身和字型。 */
+const V="calendar-c8ca1d81f6";
+const FONTS="calendar-fonts";
 const SHELL=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./apple-touch-icon.png"];
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",e=>{
-  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("wen-cal-")&&k!==V&&k!==FONTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("calendar-")&&k!==V&&k!==FONTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",e=>{
   const r=e.request;if(r.method!=="GET")return;
