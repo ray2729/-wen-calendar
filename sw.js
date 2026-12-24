@@ -1,5 +1,5 @@
 /* 文的行事曆：讓網頁可以離線打開。資料不會經過這裡，只快取網頁本身和字型。 */
-const V="wen-cal-eba0067dfd";
+const V="wen-cal-0c4a98b9c5";
 const FONTS="wen-cal-fonts";
 const SHELL=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./apple-touch-icon.png"];
 self.addEventListener("install",e=>{

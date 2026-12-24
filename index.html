@@ -175,6 +175,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <header class="band top">
   <div class="ttlw"><h1 class="hand" id="ttl">文的行事曆</h1><button type="button" class="x" id="ttledit" aria-label="改名稱">✎</button><button class="nb t srbtn" id="srchb" type="button" aria-expanded="false" aria-controls="srch">🔍 搜尋</button><button class="nb t sychip" id="sychip" type="button" hidden>☁ 已同步</button></div>
   <form class="add ttlf" id="ttlform" hidden autocomplete="off"><input id="ttlin" maxlength="30" aria-label="行事曆名稱"><button type="submit">儲存</button><button type="button" class="mb2" id="ttlcancel">取消</button></form>
+  <div class="vswr"><div class="vsw" id="vsw" role="group" aria-label="切換行事曆"><button type="button" data-fsw="m" aria-pressed="true">我的行事曆</button><button type="button" data-fsw="f" aria-pressed="false">朋友行事曆</button></div><button type="button" class="x" id="vswed" aria-label="改切換鈕上的名字">✎</button></div>
   <div class="nav">
     <button class="nb" id="prev" aria-label="上個月">‹</button>
     <h2 class="hand" id="mlabel">2026 年 12 月</h2>
@@ -574,6 +575,73 @@ section.lists.reorder .card>.mvbar{display:flex!important;position:absolute;top:
     <p class="hint" data-tx="t-tr" data-txs>刪掉的東西會在這裡留 30 天，按「還原」就會放回原本的地方。</p></div>
   <div class="card" id="sycard"><h3 class="hand">雲端同步<span class="prog" id="syst"></span></h3><div id="sybody"></div></div>
   <div class="card" id="bkcard"><h3 class="hand">備份</h3><p class="hint" data-tx="t-bk" data-txs style="margin-top:0">這是離線版：資料存在這台裝置裡（開了雲端同步的話，電腦和手機會是同一份）。建議偶爾下載完整備份。<br>「合併匯入」：把備份裡新的東西加進來，這台改過或刪過的會保留，適合把 Claude 版的更新搬過來。「用備份取代全部」：整個換成備份的內容。</p><div class="bkb"><button type="button" class="mb2" id="bkjson">下載完整備份（.json）</button><button type="button" class="mb2" id="bkmd">下載文字版（.md）</button><button type="button" class="mb2" id="bkmerge">合併匯入（.json）</button><button type="button" class="mb2" id="bkreplace">用備份取代全部</button><input type="file" id="bkfile" accept=".json,application/json" hidden></div><p class="hint" id="bkstat"></p></div></section>
+<style>
+/* 朋友行事曆：標題下面的切換鈕、朋友的月曆、放到我的行事曆的朋友的事 */
+.vswr{flex-basis:100%;display:flex;align-items:center;gap:4px;margin:2px 0 0}
+.vswr .x[hidden]{display:none}
+.vsw{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--paper);max-width:100%}
+.vsw button{min-height:38px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--mute);font:inherit;font-size:calc(15px*var(--fz,1));cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:13em;-webkit-tap-highlight-color:transparent}
+.vsw button:hover{color:var(--ink)}
+.vsw button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.vsw button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.vswf{position:fixed;top:max(8px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:45;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.2)}
+.vswf .vsw{background:var(--bg)}
+.vswf[hidden],.ted .vswf,.ted .vswr,section.lists.reorder~.vswf{display:none!important}
+body.fmode .band.top>.nav,body.fmode .band.top>.legend,body.fmode #srch,body.fmode #srchb,body.fmode #catmgr,body.fmode .calwrap,body.fmode section.lists{display:none!important}
+body:not(.fmode) #fview{display:none!important}
+.fview{padding-top:0}
+.fview .fnav{margin:0 0 10px}
+.fview .fbl{display:flex;flex-direction:column;align-items:stretch;gap:16px;margin-top:14px;padding:0}
+.fview .fbl>.detail{margin-top:0}
+.fview .fbl>[hidden]{display:none!important}
+.fdetail.ffold #fdinfo>:not(h3){display:none!important}
+.fdetail.ffold h3.foldh{margin-bottom:-6px}
+.fdetail.ffold h3.foldh::after{content:"點開查看 ▾";color:var(--bg);background:var(--ink);border-color:var(--ink);font-weight:700}
+.tape.fr b{font-weight:600}
+.tape.fr.span b{pointer-events:none}
+.tape.frm{background:color-mix(in srgb,var(--tb) 55%,var(--bg));color:var(--ti)}
+@supports not (background:color-mix(in srgb,red 50%,blue)){.tape.frm{opacity:.72}}
+.frdot{width:14px;height:14px;border-radius:4px;margin:5px 0 0 5px}
+.frnote{font-size:calc(14px*var(--fz,1));margin:2px 0}
+.frmine{margin-top:2px;font-size:calc(14px*var(--fz,1))}
+.fwho{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.fupr .t .dot{vertical-align:-1px}
+.rows li.fcr{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 0}
+.fcr .fsw{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);cursor:pointer;padding:0}
+.fcr input[data-fcat=n]{height:38px;font-size:max(16px,calc(15px*var(--fz,1)));padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0}
+.fcr .vck{grid-column:2/-1;min-height:30px;font-size:calc(14px*var(--fz,1))}
+.fcr .palgrid{grid-column:1/-1}
+.fview .mb2.arm{background:#c0392b;border-color:#c0392b;color:#fff}
+.fview #fcfg>h4:first-child{margin-top:0}
+.fview .fnmf input{flex:1 1 8em;min-width:0}
+.fview .vfl .cfgsel{width:auto;justify-self:start}
+.fview .vcats+.vfl{margin-top:8px}
+.ted [data-ftx]{outline:1.5px dashed var(--focus);outline-offset:2px;border-radius:4px;cursor:pointer}
+#fdlg{width:min(480px,calc(100% - 24px));border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--bg);color:var(--ink)}
+#fdlg::backdrop{background:rgb(0 0 0/.45)}
+#fdlg form{display:grid;gap:12px}#fdlg h3{margin:0;font-size:calc(20px*var(--fz,1))}
+#fdlg .bkb{display:flex;flex-wrap:wrap;gap:8px}#fdlg .bkb .mb2{min-height:46px}
+#fdlg .tdp{flex:1 1 8em;min-height:46px;padding:0 20px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-size:calc(16px*var(--fz,1));font-weight:700;cursor:pointer}
+#fdlg .err{margin:0;color:var(--major-i)}
+#fdlg textarea,#fdlg input:not([type=checkbox]){font:inherit;font-size:max(16px,calc(16px*var(--fz,1)));line-height:1.5;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical;box-sizing:border-box}
+</style>
+<section class="band fview" id="fview" aria-label="朋友行事曆">
+  <div class="nav fnav">
+    <button class="nb" id="fprev" type="button" aria-label="上個月">‹</button>
+    <h2 class="hand" id="fmlabel">2026 年 12 月</h2>
+    <button class="nb" id="fnext" type="button" aria-label="下個月">›</button>
+    <button class="nb t" id="ftday" type="button">今天</button>
+  </div>
+  <div class="wk" id="fwk"></div>
+  <div class="grid" id="fgrid"></div>
+  <div class="lists fbl" id="fbl">
+    <div class="detail fdetail" id="fdet"><div id="fdinfo" aria-live="polite"></div></div>
+    <div class="card" id="fupcard"><h3 class="hand" data-ffold="fr-up" role="button" tabindex="0"><span id="fuph">接下來</span><span class="prog" id="fupn"></span></h3><div id="fup"></div></div>
+    <div class="card" id="fcfgcard"><h3 class="hand" data-ffold="fr-cfg" role="button" tabindex="0"><span id="fcfgh">版面設定</span></h3><div id="fcfg"></div></div>
+  </div>
+</section>
+<div class="vswf" id="vswf" hidden><div class="vsw" role="group" aria-label="切換行事曆"><button type="button" data-fsw="m" aria-pressed="true">我的行事曆</button><button type="button" data-fsw="f" aria-pressed="false">朋友行事曆</button></div></div>
+<dialog id="fdlg" aria-label="修改"></dialog>
 <div id="tedbar" hidden><span>點有虛線框的字，就能改名稱、改文字或藏起來</span><button type="button" id="tedok">完成</button></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo" type="button">復原</button></div>
 
@@ -638,7 +706,7 @@ section.lists.reorder .card>.mvbar{display:flex!important;position:absolute;top:
   /* ---------- 匯入備份（.json） ---------- */
   var fromBackup=function(o){
     var N={},put2=function(c,id,d){(N[c]=N[c]||{})[id]=clone(d)};
-    ["events","chores","maybe","undated","countdowns","lists","views","blocks"].forEach(function(c){(Array.isArray(o[c])?o[c]:[]).forEach(function(x){if(x&&x.id){var d=Object.assign({},x);delete d.id;put2(c,x.id,d)}})});
+    ["events","chores","maybe","undated","countdowns","lists","views","blocks","fevents"].forEach(function(c){(Array.isArray(o[c])?o[c]:[]).forEach(function(x){if(x&&x.id){var d=Object.assign({},x);delete d.id;put2(c,x.id,d)}})});
     (Array.isArray(o.journal)?o.journal:[]).forEach(function(j){if(j&&j.date)put2("journal",j.date,{date:j.date,text:j.text||""})});
     (Array.isArray(o.dayorder)?o.dayorder:[]).forEach(function(j){if(j&&j.date)put2("dayorder",j.date,{date:j.date,ids:Array.isArray(j.ids)?j.ids:[]})});
     (Array.isArray(o.dayx)?o.dayx:[]).forEach(function(j){if(j&&j.date)put2("dayx",j.date,{date:j.date,x:!!j.x})});
@@ -647,6 +715,20 @@ section.lists.reorder .card>.mvbar{display:flex!important;position:absolute;top:
     if(o.layout&&Array.isArray(o.layout.cards)){var lc=o.layout.cards.filter(function(x){return typeof x==="string"&&x}).slice(0,80);if(lc.length){var ld={cards:lc};if(isObj(o.layout.hide))ld.hide=o.layout.hide;if(isObj(o.layout.name))ld.name=o.layout.name;if(typeof o.layout.at==="string"&&o.layout.at)ld.at=o.layout.at;put2("settings","layout",ld)}}
     if(isObj(o.prefs)){var pf={};if(typeof o.prefs.dayStart==="number"&&o.prefs.dayStart>=0&&o.prefs.dayStart<=6)pf.dayStart=Math.round(o.prefs.dayStart);if(o.prefs.weekStart===0||o.prefs.weekStart===1)pf.weekStart=o.prefs.weekStart;var mi=Number(o.prefs.maxItems);if(Number.isInteger(mi)&&mi>=1&&mi<=10)pf.maxItems=mi;["xMark","chNum","jrMark"].forEach(function(k){if(typeof o.prefs[k]==="boolean")pf[k]=o.prefs[k]});if(Object.keys(pf).length)put2("settings","prefs",pf)}
     if(isObj(o.texts)){var tx={txt:{},off:{}};if(isObj(o.texts.txt))Object.keys(o.texts.txt).forEach(function(k){var v=o.texts.txt[k];if(typeof v==="string"&&v)tx.txt[k]=v.slice(0,200)});if(isObj(o.texts.off))Object.keys(o.texts.off).forEach(function(k){if(o.texts.off[k])tx.off[k]=true});if(Object.keys(tx.txt).length||Object.keys(tx.off).length)put2("settings","texts",tx)}
+    /* 朋友行事曆的設定（名稱、類別、區塊、格子） */
+    if(isObj(o.friends)){var fo=o.friends,fr={};
+      if(typeof fo.name==="string"&&fo.name.trim())fr.name=fo.name.trim().slice(0,20);
+      if(Array.isArray(fo.cats)){var fc=fo.cats.filter(function(c){return isObj(c)&&typeof c.k==="string"&&c.k&&typeof c.n==="string"&&c.n.trim()}).slice(0,40).map(function(c){return {k:c.k.slice(0,24),n:c.n.trim().slice(0,12),c:typeof c.c==="string"?c.c.slice(0,20):"slate",auto:c.auto===true}});if(fc.length)fr.cats=fc}
+      if(isObj(fo.hide))fr.hide={day:fo.hide.day===true,up:fo.hide.up===true};
+      if(typeof fo.myName==="string"&&fo.myName.trim())fr.myName=fo.myName.trim().slice(0,20);
+      if(isObj(fo.nm))fr.nm={up:typeof fo.nm.up==="string"?fo.nm.up.slice(0,20):"",cfg:typeof fo.nm.cfg==="string"?fo.nm.cfg.slice(0,20):""};
+      ["tx","off"].forEach(function(t){if(!isObj(fo[t]))return;var x={};Object.keys(fo[t]).slice(0,30).forEach(function(k){var v=fo[t][k];if(t==="tx"&&typeof v==="string"&&v)x[k]=v.slice(0,200);if(t==="off"&&v===true)x[k]=true});fr[t]=x});
+      if(Array.isArray(fo.order))fr.order=fo.order.filter(function(k){return k==="day"||k==="up"});
+      var fn=Number(fo.n);if(Number.isInteger(fn)&&fn>=1&&fn<=10)fr.n=fn;
+      if(typeof fo.who==="boolean")fr.who=fo.who;
+      var fu=Number(fo.upDays);if([30,60,90,180,365].indexOf(fu)>=0)fr.upDays=fu;
+      if(typeof fo.at==="string"&&fo.at)fr.at=fo.at;
+      if(Object.keys(fr).length)put2("settings","friends",fr)}
     return N;
   };
   var isEmpty=function(){return !Object.keys(S).some(function(c){return c!=="trash"&&S[c]&&Object.keys(S[c]).length})};
@@ -947,6 +1029,7 @@ const yrs=()=>{let hi=Math.max(now.getFullYear()+1,2027);for(const e of EV){cons
 const clampView=()=>{const i=Math.min(MAX_M,Math.max(MIN_M,mIdx(vy,vm)));vy=Math.floor(i/12);vm=i%12};
 clampView();
 let EV=[],CH=[],MB=[],UD=[];
+let FE=[],FSET=null,fmode=false,fy=2026,fm=0,fsel="",fForm=null,fArm=null,fPal=null,fWho="",fDlg=null,frSC=null,frSK=null,frOut=false,frSnap=()=>{};const FSCR={m:0,f:0};
 let db=null,canWrite=true,lastDel=null,tTimer=0;
 const FOLDK="wen-cal-fold";
 let FOLD={};try{FOLD=JSON.parse(localStorage.getItem(FOLDK)||"{}")||{}}catch(_){FOLD={}}
@@ -975,7 +1058,8 @@ const setStatus=t=>{status.textContent=t;status.hidden=!t};
 
 function tapes(k,dow,dom){
   const day=doneLast(sortDay(CUR.filter(e=>covers(e,k)&&vis(e)),k),k);
-  const MAX=CELL.n,extra=day.length-MAX;
+  const frl=frMineOn(k),frS0=frl.length?frS():null;
+  const MAX=CELL.n,extra=day.length+frl.length-MAX;
   return day.slice(0,MAX).map(e=>{
     const star=(isLater(e)?"↪":"")+(isPending(e)?"！":"")+(e.important?"★":"");
     const lab=`<span class="full">${star}${esc(e.title)}</span><span class="short">${star}${esc(e.short||e.title)}</span>`;
@@ -983,7 +1067,7 @@ function tapes(k,dow,dom){
     const first=!ranged||k===e.start||dow===WEEK_START||dom===1;
     const cls=["tape",e.kind==="due"?"solid":"",e.important?"imp":"",isPending(e)?"pend":"",e.tentative?"tent":"",isDone(e,k)?"done":"",isLater(e)?"later":"",k===e.start?"l":"",k===endOf(e)?"r":"",went(e,k)?"":"skip",ranged&&first?"span":""].join(" ");
     return `<div class="${cls}" style="${tv(catOf(e))}">${first?`<b>${lab}</b>`:"&nbsp;"}</div>`;
-  }).join("")+(extra>0?`<div class="more">+${extra}<span class="full"> 件</span></div>`:"");
+  }).join("")+frl.slice(0,Math.max(0,MAX-day.length)).map(f=>frTape(f,k,dow,dom,true,frS0)).join("")+(extra>0?`<div class="more">+${extra}<span class="full"> 件</span></div>`:"");
 }
 function chMark(k){
   if(HID.has("chore")||!CELL.c)return "";
@@ -1267,6 +1351,7 @@ function renderDetail(){
   }
   if(hidN)h+=`<p class="empty">有 ${hidN} 項被隱藏（${[...new Set(allDay.filter(e=>!vis(e)).map(e=>CAT[catOf(e)]))].join("、")}），點上面的類別就會出現。</p>`;
   if(canWrite)h+=adding?addForm():`<button class="mb2 addev" type="button" data-act="ev-add">＋ 新增這天的項目</button>`;
+  {const frl=frMineOn(sel);if(frl.length){const S=frS();h+=`<p class="sub">${T("d-fr","朋友的事")}</p><div class="evs frevs">${frl.map(f=>frRowMain(f,S,sel)).join("")}</div>`}}
   const chOff=(tReg("d-ch","雜事",{f:"藏起「雜事」這一塊"}),tOff("d-ch"))&&!ted;$("chform").hidden=chOff;
   if(chOff){}
   else if(HID.has("chore"))h+=`<p class="sub">${T("d-ch","雜事")}</p><p class="empty">雜事・其他已隱藏。</p>`;
@@ -2105,7 +2190,7 @@ $("cladd").addEventListener("click",async()=>{
   if(await write(()=>ref.set({title:"新清單",items:[],order,at:new Date().toISOString()}))){clEd={list:ref.id,item:"#title",val:"新清單"};clFocus=".clf .clin";renderCL()}
 });
 
-function all(){renderLegend();renderCD();renderGrid();renderDetail();renderAgenda();renderPrep();renderChMonth();renderLists();renderCL();renderPending();renderJMonth();renderTrash();renderSearch();renderBlocks();renderCfg();applyTexts()}
+function all(){renderLegend();renderCD();renderGrid();renderDetail();renderAgenda();renderPrep();renderChMonth();renderLists();renderCL();renderPending();renderJMonth();renderTrash();renderSearch();renderBlocks();renderCfg();applyTexts();frRender()}
 function lockWrites(){canWrite=false;exitRe();["lsedit","chin","chbtn","mbin","mbbtn","mbdate","cladd","udin","udbtn","jtext","jsave","pdin","pdtime","agin","sgin","sgtoggle","pdtoggle","chtime","cmtime","cmin","ttledit"].forEach(i=>$(i).disabled=true);setStatus("這個畫面只能看，不能修改。");all()}
 async function write(fn){
   if(!db||!canWrite)return false;
@@ -2798,7 +2883,7 @@ document.addEventListener("click",async ev=>{
 });
 function backupJSON(){
   const strip=a=>a.map(x=>JSON.parse(JSON.stringify(x)));
-  return JSON.stringify({app:appTitle,version:1,exportedAt:new Date().toISOString(),events:strip(EV),chores:strip(CH),maybe:strip(MB),undated:strip(UD),lists:strip(LS),journal:Object.keys(JR).sort().map(k=>({date:k,text:JR[k]})),dayorder:Object.keys(DO).sort().map(k=>({date:k,ids:DO[k]})),countdowns:strip(CD),cats:CATDB,dayx:Object.keys(DX).sort().map(k=>({date:k,x:DX[k]})),settings:{title:appTitle},layout:LAYOUT?{cards:LAYOUT.cards.slice(),hide:{...LAYOUT.hide},name:{...LAYOUT.name},at:LAYOUT.at||""}:undefined,prefs:PREFS?{...PREFS,dayStart:DAY_START_H,weekStart:WEEK_START}:undefined,texts:TEXTS?{txt:{...TEXTS.txt},off:{...TEXTS.off}}:undefined,views:strip(VW),blocks:strip(BK)},null,2);
+  return JSON.stringify({app:appTitle,version:1,exportedAt:new Date().toISOString(),events:strip(EV),chores:strip(CH),maybe:strip(MB),undated:strip(UD),lists:strip(LS),journal:Object.keys(JR).sort().map(k=>({date:k,text:JR[k]})),dayorder:Object.keys(DO).sort().map(k=>({date:k,ids:DO[k]})),countdowns:strip(CD),cats:CATDB,dayx:Object.keys(DX).sort().map(k=>({date:k,x:DX[k]})),settings:{title:appTitle},layout:LAYOUT?{cards:LAYOUT.cards.slice(),hide:{...LAYOUT.hide},name:{...LAYOUT.name},at:LAYOUT.at||""}:undefined,prefs:PREFS?{...PREFS,dayStart:DAY_START_H,weekStart:WEEK_START}:undefined,texts:TEXTS?{txt:{...TEXTS.txt},off:{...TEXTS.off}}:undefined,views:strip(VW),blocks:strip(BK),fevents:strip(FE),friends:FSET?JSON.parse(JSON.stringify(FSET)):undefined},null,2);
 }
 function backupMD(){
   const out=["# "+appTitle+"備份","","匯出時間："+new Date().toLocaleString("zh-TW",{hour12:false}),""];
@@ -2820,6 +2905,7 @@ function backupMD(){
   list("可能要做",MB.map(m=>"- ["+(m.done?"x":" ")+"] "+m.title+"｜"+CAT[cv(m.cat)]+(m.by==="claude"?"｜Claude 建議":"")));
   list("日期還沒定",UD.map(u=>"- "+u.title));
   BK.forEach(b=>list(b.title,b.type==="list"?(Array.isArray(b.items)?b.items:[]).map(x=>"- ["+(x.d?"x":" ")+"] "+x.x):[String(b.text||"")]));
+  if(FE.length){const S=frS();list(S.name,FE.slice().sort((a,b)=>((a.yearly?"0"+a.start.slice(5):"1"+a.start).localeCompare(b.yearly?"0"+b.start.slice(5):"1"+b.start))||frSort(a,b)).map(f=>"- "+(f.yearly?"每年 "+md(f.start):Number(f.start.slice(0,4))+"/"+md(f.start)+(frRanged(f)?"–"+md(f.end):""))+(f.time?" "+f.time:"")+" "+frLabel(f,true)+"｜"+frCat(f,S).n+(frMine(f,S)?"｜在我的行事曆":"")+(f.note?"｜"+f.note:"")))}
   LS.forEach(l=>list("清單："+(l.title||""),(Array.isArray(l.items)?l.items:[]).map(x=>"- ["+(x.done?"x":" ")+"] "+x.text)));
   return out.join("\n");
 }
@@ -3025,6 +3111,484 @@ function onPrefs(v){
   if(ds===DAY_START_H&&ws===WEEK_START){if(cc)all();else renderCfg();return}
   DAY_START_H=ds;WEEK_START=ws;checkDay();all();
 }
+/* ===== 朋友行事曆：記朋友的事（出國、工作、生日、畢業…），每一件可以選要不要放到我的行事曆 =====
+   資料存在 fevents（一件一筆）；名稱、類別、區塊、格子的設定存在 settings/friends。每台裝置都一樣。
+   切換鈕、捲到哪裡、選到哪天只記在這個畫面裡，重新打開一律先看我的行事曆。 */
+function frDefaults(){return {name:"朋友行事曆",cats:[
+  {k:"bday",n:"生日",c:"bday",auto:true},
+  {k:"grad",n:"畢業",c:"gold",auto:true},
+  {k:"abroad",n:"出國",c:"sky",auto:false},
+  {k:"ship",n:"上船工作",c:"teal",auto:false},
+  {k:"oth",n:"其他",c:"slate",auto:false}],
+  hide:{day:false,up:false},nm:{up:"",cfg:""},order:["day","up"],n:3,who:true,upDays:60,myName:"我的行事曆",tx:{},off:{}}}
+/* 朋友行事曆裡可以改的字：[原本的字, 能不能藏起來]。跟「我的行事曆」名字有關的字，會跟著名字改 */
+function frTxDefs(S){return {
+  add:["＋ 新增朋友的事",0],
+  mine:["放到"+S.myName,0],
+  empty:["這天沒有朋友的事。",1],
+  next:["下一件：",1],
+  inmine:["在"+S.myName,1],
+  hcat:[`有勾「自動放到${S.myName}」的類別，新增的事會直接出現在${S.myName}。每一件也可以自己改。`,1],
+  hui:[`字的大小${LDOK?"、深淺色":""}跟${S.myName}是同一個設定。`,1],
+  hreset:["恢復預設會把這一塊的設定、名字和文字都改回原本的，朋友的事都會留著。",1]}}
+function frTxt(k,S){const d=frTxDefs(S)[k];return S.tx[k]||(d?d[0]:"")}
+function frOff(k,S){const d=frTxDefs(S)[k];return !!(d&&d[1]&&S.off[k])}
+/* 改畫面上的字的時候，這些字有虛線框；藏起來的字平常不顯示 */
+function frTx(k,S){const off=frOff(k,S);if(off&&!ted)return "";return `<span data-ftx="${k}"${off?' class="toff"':""}>${esc(frTxt(k,S))}</span>`}
+function frCardName(k,S){return k==="up"?(S.nm.up||"接下來"):(S.nm.cfg||"版面設定")}
+/* 設定一律先整理過再用：壞掉或缺的欄位用預設值 */
+function frS(){
+  if(frSC&&frSK===FSET)return frSC;
+  const d=frDefaults(),v=FSET&&typeof FSET==="object"&&!Array.isArray(FSET)?FSET:{};
+  const str=(x,m)=>typeof x==="string"&&x.trim()?x.trim().slice(0,m):"";
+  const seen=new Set();
+  let cats=(Array.isArray(v.cats)?v.cats:[]).filter(c=>c&&typeof c==="object"&&str(c.k,24)&&str(c.n,12))
+    .map(c=>({k:str(c.k,24),n:str(c.n,12),c:PALIDS.has(c.c)?c.c:"slate",auto:c.auto===true}))
+    .filter(c=>!seen.has(c.k)&&!!seen.add(c.k));
+  if(!cats.length)cats=d.cats;
+  const o=(Array.isArray(v.order)?v.order:[]).filter((k,i,a)=>(k==="day"||k==="up")&&a.indexOf(k)===i);
+  d.order.forEach(k=>{if(!o.includes(k))o.push(k)});
+  const h=v.hide&&typeof v.hide==="object"?v.hide:{},nm=v.nm&&typeof v.nm==="object"?v.nm:{},n=Number(v.n),u=Number(v.upDays);
+  const tx={},off={},vt=v.tx&&typeof v.tx==="object"?v.tx:{},vo=v.off&&typeof v.off==="object"?v.off:{};
+  ["add","mine","empty","next","inmine","hcat","hui","hreset"].forEach(k=>{const x=str(vt[k],200);if(x)tx[k]=x;if(vo[k]===true)off[k]=true});
+  frSC={name:str(v.name,20)||d.name,myName:str(v.myName,20)||d.myName,cats,hide:{day:h.day===true,up:h.up===true},nm:{up:str(nm.up,20),cfg:str(nm.cfg,20)},order:o,
+    n:Number.isInteger(n)&&n>=1&&n<=10?n:d.n,who:typeof v.who==="boolean"?v.who:d.who,upDays:[30,60,90,180,365].includes(u)?u:d.upDays,tx,off};
+  frSK=FSET;return frSC;
+}
+function frCat(f,S){return S.cats.find(c=>c.k===f.cat)||S.cats.find(c=>c.k==="oth")||S.cats[S.cats.length-1]}
+/* 有自己勾過就照勾的；沒勾過就看類別有沒有設「自動放到我的行事曆」 */
+function frMine(f,S){return typeof f.mine==="boolean"?f.mine:!!frCat(f,S).auto}
+function frLeap(y){return (y%4===0&&y%100!==0)||y%400===0}
+/* 每年重複：2/29 生日在不是閏年的年份放在 2/28 */
+function frMD(f,y){const m=f.start.slice(5);return m==="02-29"&&!frLeap(y)?"02-28":m}
+function frRanged(f){return !f.yearly&&okDate(f.end)&&f.end>f.start}
+function frEnd(f){return frRanged(f)?f.end:f.start}
+function frOn(f,k){return f.yearly?k.slice(5)===frMD(f,Number(k.slice(0,4))):(k>=f.start&&k<=frEnd(f))}
+function frTime(f){return f.time||"整天"}
+function frLabel(f,w){return (w&&f.who?f.who+"：":"")+f.title}
+/* 多天的事排最上面（越早開始的越上面），月曆上同一條才會留在同一排；其他的照時間 */
+function frSort(a,b){
+  const ra=frRanged(a),rb=frRanged(b),nm=()=>String(a.who||"").localeCompare(String(b.who||""),"zh-Hant")||String(a.title).localeCompare(String(b.title),"zh-Hant");
+  if(ra!==rb)return ra?-1:1;
+  if(ra)return a.start.localeCompare(b.start)||b.end.localeCompare(a.end)||nm();
+  const x=tmin(a.time),y=tmin(b.time);return ((x!==null)-(y!==null))||((x||0)-(y||0))||nm();
+}
+function frDay(k){return FE.filter(f=>frOn(f,k)).sort(frSort)}
+/* 放在我的行事曆裡的朋友的事：排在自己的事後面；一天的（生日、畢業）先，多天的後 */
+function frMineOn(k){if(!FE.length)return [];const S=frS();return frDay(k).filter(f=>frMine(f,S)).sort((a,b)=>(frRanged(a)-frRanged(b))||frSort(a,b))}
+function frTV(c){return c==="chore"?"--tb:var(--chore-b);--ti:var(--chore-i);--ts:var(--chore-s);--to:var(--chore-o);--tt:var(--ink);--tg:transparent":`--tb:var(--${c}-b);--ti:var(--${c}-i);--ts:var(--${c}-s);--to:var(--${c}-o);--tt:var(--${c}-i);--tg:var(--${c}-b)`}
+/* 月曆格子裡的一條；mine＝畫在我的行事曆裡：顏色淡一點、前面一定有名字、每天都寫字，字也不跨到隔壁格，才不會蓋到我自己的事 */
+function frTape(f,k,dow,dom,mine,S){
+  const rg=frRanged(f),first=mine||!rg||k===f.start||dow===WEEK_START||dom===1;
+  const cls=["tape","fr",mine?"frm":"",!rg||k===f.start?"l":"",!rg||k===f.end?"r":"",rg&&first&&!mine?"span":""].filter(Boolean).join(" ");
+  return `<div class="${cls}" style="${frTV(frCat(f,S).c)}">${first?`<b>${esc(frLabel(f,mine||S.who))}</b>`:"&nbsp;"}</div>`;
+}
+/* 我的行事曆當天清單裡的「朋友的事」 */
+function frRowMain(f,S,k){
+  const c=frCat(f,S),meta=[c.n,frRanged(f)?`${md(f.start)}–${md(f.end)}`:"",f.yearly?"每年":""].filter(Boolean).join("・");
+  return `<div class="ev frow"><span class="dot frdot" style="background:var(--${c.c}-s)" aria-hidden="true"></span><div><div class="tm">${esc(frTime(f))}</div><div class="ti">${esc(frLabel(f,true))}</div>${f.note?`<div class="frnote">${esc(f.note)}</div>`:""}<div class="prog" style="margin:0">${esc(meta)}</div></div><div class="ebs"><button class="eb" type="button" data-fact="goto" data-k="${esc(k)}">到${esc(S.name)}看</button></div></div>`;
+}
+function frSw(){
+  const S=frS();
+  document.querySelectorAll("button[data-fsw]").forEach(b=>{const f=b.dataset.fsw==="f",n=f?S.name:S.myName;b.setAttribute("aria-pressed",String(f===fmode));if(b.textContent!==n)b.textContent=n});
+  const cl=$("vswf");if(cl)cl.hidden=!frOut;
+  const ed=$("vswed");if(ed)ed.hidden=!canWrite;
+}
+function frRender(){
+  frSw();frSnap();
+  if(!fmode)return;
+  const S=frS();
+  frNav();frGrid(S);frDayP(S);frUp(S);frCfg(S);frLay(S);
+}
+function frRefresh(){renderGrid();renderDetail();frRender()}
+function frNav(){
+  $("fprev").disabled=mIdx(fy,fm)<=MIN_M;$("fnext").disabled=mIdx(fy,fm)>=MAX_M;
+  $("fmlabel").textContent=fy+" 年 "+(fm+1)+" 月";
+  const w=$("fwk"),h=[0,1,2,3,4,5,6].map(i=>`<div>${WD[(i+WEEK_START)%7]}</div>`).join("");if(w._h!==h){w.innerHTML=h;w._h=h}
+}
+function frGrid(S){
+  const first=new Date(fy,fm,1),days=new Date(fy,fm+1,0).getDate(),lead=(first.getDay()-WEEK_START+7)%7,L=inst(fy);
+  let h="";
+  for(let i=0;i<lead;i++)h+=`<div class="cell pad" aria-hidden="true"></div>`;
+  for(let d=1;d<=days;d++){
+    const dt=new Date(fy,fm,d),k=key(dt),dow=dt.getDay(),list=frDay(k);
+    const hol=!HID.has("holiday")&&L.some(e=>catOf(e)==="holiday"&&covers(e,k));
+    const cls=["cell",k===today?"today":"",k<today?"past":"",k===fsel?"sel":"",hol?"hol":""].filter(Boolean).join(" ");
+    h+=`<button class="${cls}" type="button" data-fk="${k}" aria-label="${fm+1}月${d}日${list.length?`，${list.length} 件`:""}"><span class="n">${d}</span>${list.slice(0,S.n).map(f=>frTape(f,k,dow,d,false,S)).join("")}${list.length>S.n?`<div class="more">+${list.length-S.n}<span class="full"> 件</span></div>`:""}</button>`;
+  }
+  const tail=(7-(lead+days)%7)%7;
+  for(let i=0;i<tail;i++)h+=`<div class="cell pad" aria-hidden="true"></div>`;
+  $("fgrid").innerHTML=h;
+}
+/* 收起來的區塊每台裝置各自記住（跟我的行事曆用同一份）；「版面設定」一開始是收起來的 */
+function frFolded(k){return k==="fr-cfg"?!FOLD["card:fr-cfg:open"]:!!FOLD["card:"+k]}
+function frFoldTog(k){const fk=k==="fr-cfg"?"card:fr-cfg:open":"card:"+k;if(FOLD[fk])delete FOLD[fk];else FOLD[fk]=1;saveFold();frRender()}
+function frDayP(S){
+  const el=$("fdinfo"),box=$("fdet"),list=frDay(fsel),fd=!ted&&frFolded("fr-day");
+  let h=`<h3 class="hand foldh" data-ffold="fr-day" role="button" tabindex="0" aria-expanded="${!fd}" title="${fd?"點一下展開":"點一下收起"}">${md(fsel)} ${wd(fsel)}${fsel===today?"・今天":""}</h3>`;
+  if(!list.length){const nx=frNext(fsel),e=frTx("empty",S)+(nx&&(ted||!frOff("next",S))?`${frTx("next",S)}${md(nx.d)} ${wd(nx.d)} ${esc(frLabel(nx.f,true))}`:"");if(e)h+=`<p class="empty">${e}</p>`}
+  else h+=`<div class="evs">${list.map(f=>frRowF(f,S)).join("")}</div>`;
+  if(canWrite)h+=fForm&&!fForm.id?frFormHTML(S):`<button class="mb2 addev" type="button" data-fact="add">${frTx("add",S)}</button>`;
+  el.innerHTML=h;box.classList.toggle("ffold",fd);
+}
+function frRowF(f,S){
+  const c=frCat(f,S),mine=frMine(f,S),ed=!!fForm&&fForm.id===f.id;
+  const meta=[c.n,frRanged(f)?`${md(f.start)}–${md(f.end)}，共 ${frDays(f)} 天`:"",f.yearly?"每年":""].filter(Boolean).join("・");
+  let r=`<div class="ev frow"><span class="dot frdot" style="background:var(--${c.c}-s)" aria-hidden="true"></span><div><div class="tm">${esc(frTime(f))}</div><div class="ti">${esc(frLabel(f,true))}</div>${f.note?`<div class="frnote">${esc(f.note)}</div>`:""}<div class="prog" style="margin:0">${esc(meta)}</div>${canWrite?`<label class="vck frmine"><input type="checkbox" data-fact="mine" data-id="${esc(f.id)}" ${mine?"checked":""}>${frTx("mine",S)}</label>`:mine&&!frOff("inmine",S)?`<div class="prog" style="margin:0">${frTx("inmine",S)}</div>`:""}</div>${canWrite?`<div class="ebs"><button class="eb" type="button" data-fact="edit" data-id="${esc(f.id)}">${ed?"收起":"編輯"}</button><button class="eb del" type="button" data-fact="del" data-id="${esc(f.id)}">刪除</button></div>`:""}</div>`;
+  if(ed)r+=frFormHTML(S);
+  return r;
+}
+function frDays(f){return Math.round((pd(f.end)-pd(f.start))/864e5)+1}
+function frNext(k){
+  let best=null;const y=Number(k.slice(0,4));
+  for(const f of FE){
+    let d=null;
+    if(f.yearly){for(const yy of [y,y+1]){const c=yy+"-"+frMD(f,yy);if(c>k){d=c;break}}}
+    else if(f.start>k)d=f.start;
+    if(d&&d<=RANGE_MAX&&(!best||d<best.d||(d===best.d&&frSort(f,best.f)<0)))best={d,f};
+  }
+  return best;
+}
+function frNames(){
+  const m=new Map();
+  FE.forEach(f=>{const n=String(f.who||"").trim();if(!n)return;const a=String(f.at||"");if(!m.has(n)||a>m.get(n))m.set(n,a)});
+  return [...m.keys()].sort((a,b)=>m.get(b).localeCompare(m.get(a))||a.localeCompare(b,"zh-Hant"));
+}
+function frFormHTML(S){
+  const d=fForm.d;
+  return `<form class="ef frf" id="frf" autocomplete="off" novalidate>
+<label>朋友<input data-ff="who" list="frwho" maxlength="20" value="${esc(d.who)}" placeholder="名字"></label>
+<label>類別<select data-ff="cat">${S.cats.map(c=>`<option value="${esc(c.k)}" ${c.k===d.cat?"selected":""}>${esc(c.n)}</option>`).join("")}</select></label>
+<label class="row">事情<input data-ff="title" maxlength="40" value="${esc(d.title)}" placeholder="例如：出國、上船工作、生日"></label>
+<label><span data-ffl="start">${d.yearly?"日期":"開始日期"}</span><input type="date" data-ff="start" max="${RANGE_MAX}" value="${esc(d.start)}" aria-label="開始日期"></label>
+<label>結束日期（多天才填）<input type="date" data-ff="end" min="${esc(d.start)}" max="${RANGE_MAX}" value="${d.yearly?"":esc(d.end)}" ${d.yearly?"disabled":""}></label>
+<label>時間（可不填）<input type="time" data-ff="time" value="${esc(d.time)}" aria-label="時間"></label>
+<label class="chkl"><input type="checkbox" data-ff="yearly" ${d.yearly?"checked":""}>每年重複（例如生日）</label>
+<label class="row">備註（可不填）<textarea data-ff="note" rows="2" maxlength="200">${esc(d.note)}</textarea></label>
+<label class="chkl row"><input type="checkbox" data-ff="mine" ${d.mine?"checked":""}>${esc(frTxt("mine",S))}</label>
+${fForm.err?`<p class="err row" role="alert">${esc(fForm.err)}</p>`:""}
+<div class="acts row"><button type="button" class="eb" data-fact="fcancel">取消</button><button type="submit" class="pri">${fForm.id?"儲存":"新增"}</button></div>
+<datalist id="frwho">${frNames().map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>
+</form>`;
+}
+function frOpenAdd(){
+  const S=frS(),c=S.cats.find(x=>x.k==="oth")||S.cats[0];
+  fForm={id:null,had:false,t:{},err:"",d:{who:fWho||"",title:"",cat:c.k,start:fsel,end:"",time:"",yearly:c.k==="bday",note:"",mine:!!c.auto}};
+}
+function frOpenEdit(id){
+  const f=FE.find(x=>x.id===id);if(!f)return;const S=frS();
+  fForm={id,had:typeof f.mine==="boolean",t:{},err:"",d:{who:f.who||"",title:f.title||"",cat:frCat(f,S).k,start:f.start,end:frRanged(f)?f.end:"",time:f.time||"",yearly:!!f.yearly,note:f.note||"",mine:frMine(f,S)}};
+}
+/* 表單：打字時只記下來，不重畫（才不會打到一半跳掉） */
+function frFF(el){
+  if(!fForm||!el||!el.dataset||!el.dataset.ff)return;
+  const k=el.dataset.ff,v=el.type==="checkbox"?el.checked:el.value,form=el.form;
+  fForm.d[k]=v;fForm.t[k]=1;frSnap();
+  if(!form)return;
+  const q=s=>form.querySelector(`[data-ff="${s}"]`);
+  if(k==="cat"&&!fForm.id){
+    const c=frS().cats.find(x=>x.k===v);
+    if(c){
+      if(!fForm.t.mine){fForm.d.mine=!!c.auto;const m=q("mine");if(m)m.checked=fForm.d.mine}
+      if(!fForm.t.yearly){fForm.d.yearly=c.k==="bday";const y=q("yearly");if(y)y.checked=fForm.d.yearly;frFFY(form)}
+    }
+  }
+  if(k==="yearly")frFFY(form);
+  if(k==="start"){const e=q("end");if(e)e.min=v||""}
+}
+function frFFY(form){
+  const y=!!fForm.d.yearly,e=form.querySelector('[data-ff="end"]'),l=form.querySelector('[data-ffl="start"]');
+  if(e){e.disabled=y;if(y){e.value="";fForm.d.end=""}}
+  if(l)l.textContent=y?"日期":"開始日期";
+}
+/* 存好之後跳到那件事的日子；每年重複的跳到下一次 */
+function frShowDay(f){
+  if(!f.yearly)return f.start;
+  const y=Number(today.slice(0,4));
+  for(const yy of [y,y+1]){const c=yy+"-"+frMD(f,yy);if(c>=today)return c}
+  return today;
+}
+function frGoDay(k){
+  if(!okDate(k))return;
+  if(k<RANGE_MIN)k=RANGE_MIN;if(k>RANGE_MAX)k=RANGE_MAX;
+  fsel=k;const d=pd(k);fy=d.getFullYear();fm=d.getMonth();frRender();
+}
+async function frSubmit(){
+  if(!fForm||!db)return;
+  const S=frS(),d=fForm.d,who=String(d.who||"").trim(),title=String(d.title||"").trim(),yearly=!!d.yearly;
+  const err=m=>{fForm.err=m;frDayP(S);const e=document.querySelector("#frf .err");if(e&&e.scrollIntoView){try{e.scrollIntoView({block:"center"})}catch(_){}}};
+  if(!who)return err("請填朋友的名字。");
+  if(!title)return err("請填是什麼事。");
+  if(!okDate(d.start))return err("請選日期。");
+  if(d.start>RANGE_MAX)return err("日期太遠了，月曆只到 2099 年。");
+  if(!yearly&&d.start<RANGE_MIN)return err("這個日期在月曆的範圍以前，看不到。如果是生日，請勾「每年重複」。");
+  const end=!yearly&&okDate(d.end)?d.end:"";
+  if(end&&end<d.start)return err("結束日期不能比開始日期早。");
+  if(end>RANGE_MAX)return err("結束日期太遠了，月曆只到 2099 年。");
+  const tm=String(d.time||"").trim();if(tm&&!/^\d{2}:\d{2}$/.test(tm))return err("時間的格式不對。");
+  const c=S.cats.find(x=>x.k===d.cat)||frCat({},S);
+  const data={who,title,cat:c.k,start:d.start,at:new Date().toISOString()};
+  if(end&&end>d.start)data.end=end;
+  if(tm)data.time=tm;
+  if(yearly)data.yearly=true;
+  const note=String(d.note||"").trim();if(note)data.note=note.slice(0,200);
+  if(fForm.had||!!d.mine!==!!c.auto)data.mine=!!d.mine;
+  const id=fForm.id,lab=frLabel(data,true),inMine=frMine(data,S);
+  if(id){
+    const old=FE.find(x=>x.id===id);
+    if(!old){fForm=null;frRender();return}
+    const {id:_i,...od}=old;
+    if(!(await write(()=>db.doc("fevents/"+id).set(data))))return err("剛剛沒存成功，請再試一次。");
+    fForm=null;frGoDay(frShowDay(data));
+    toast(`已儲存「${lab}」${inMine?`，在${S.myName}也看得到`:""}`,{path:"fevents/"+id,data:od});
+  }else{
+    const ref=db.collection("fevents").doc();
+    if(!(await write(()=>ref.set(data))))return err("剛剛沒存成功，請再試一次。");
+    fForm=null;frGoDay(frShowDay(data));
+    toast(`已新增「${lab}」${inMine?`，也放到${S.myName}`:""}`,{path:"fevents/"+ref.id,del:true});
+  }
+}
+async function frDel(id){
+  const f=FE.find(x=>x.id===id);if(!f||!db)return;
+  const {id:_i,...data}=f,S=frS(),lab=frLabel(f,true);
+  const tid=await toTrash({type:"doc",path:"fevents/"+id,data,title:lab,label:S.name});
+  if(await write(()=>db.doc("fevents/"+id).delete())){
+    if(fForm&&fForm.id===id)fForm=null;
+    toast(`已刪除「${lab}」`,undoOps(tid,[{path:"fevents/"+id,data}]));
+  }else if(tid)write(()=>db.doc("trash/"+tid).delete());
+}
+function frDaysLabel(n){return {30:"30 天",60:"60 天",90:"90 天",180:"半年",365:"一年"}[n]||n+" 天"}
+/* 接下來：今天起一段時間內的朋友的事；還在進行的（例如出國中）排最前面 */
+function frUp(S){
+  const el=$("fup"),t0=pd(today),lim=key(new Date(t0.getFullYear(),t0.getMonth(),t0.getDate()+S.upDays)),ty=t0.getFullYear();
+  const names=frNames();if(fWho&&!names.includes(fWho))fWho="";
+  const occ=[];
+  for(const f of FE){
+    if(fWho&&f.who!==fWho)continue;
+    if(f.yearly){for(const y of [ty,ty+1]){const d=y+"-"+frMD(f,y);if(d>=today&&d<=lim)occ.push({f,d,e:d})}}
+    else{const e=frEnd(f);if(e>=today&&f.start<=lim)occ.push({f,d:f.start,e})}
+  }
+  const at=o=>o.d<today?today:o.d;
+  occ.sort((a,b)=>at(a).localeCompare(at(b))||frSort(a.f,b.f));
+  $("fuph").textContent=frCardName("up",S);
+  $("fupn").textContent=`${frDaysLabel(S.upDays)}內 ${occ.length} 件`;
+  let h="";
+  if(names.length>1)h+=`<div class="fwho" role="group" aria-label="只看某位朋友"><button type="button" class="srchip" data-fwho="" aria-pressed="${!fWho}">全部</button>${names.map(n=>`<button type="button" class="srchip" data-fwho="${esc(n)}" aria-pressed="${fWho===n}">${esc(n)}</button>`).join("")}</div>`;
+  if(!occ.length)h+=`<p class="empty">${frDaysLabel(S.upDays)}內沒有${fWho?esc(fWho)+"的":"朋友的"}事。</p>`;
+  else h+=occ.map(({f,d,e})=>{
+    const c=frCat(f,S),on=d<today;
+    const meta=[esc(c.n),esc(f.time||""),d!==e?`${on?"進行中，":""}${md(d)}–${md(e)}`:"",f.yearly?"每年":"",frMine(f,S)?frTx("inmine",S):""].filter(Boolean).join("・");
+    return `<button class="ag pg fupr" type="button" data-fgo="${on?today:d}"><div><div class="d">${md(d)}</div><div class="w">${wd(d)}</div></div><div><div class="t"><span class="dot" style="background:var(--${c.c}-s)"></span>${esc(frLabel(f,true))}</div><div class="m">${meta}${f.note?`<br>${esc(f.note)}`:""}</div></div></button>`;
+  }).join("");
+  el.innerHTML=h;
+}
+/* 版面設定 */
+function frCfg(S){
+  const el=$("fcfg");if(!el)return;
+  const dis=canWrite?"":"disabled",bn=k=>k==="day"?"這天的事":frCardName("up",S),hint=(k,st)=>{const x=frTx(k,S);return x?`<p class="hint"${st?` style="${st}"`:""}>${x}</p>`:""};
+  let h=`<div class="bkb"><button class="mb2" type="button" data-fact="ted" ${dis}>✎ 改畫面上的字</button></div><p class="hint">按了之後，有虛線框的字都能改：區塊名稱、按鈕和說明文字，說明文字也能藏起來。</p>`;
+  h+=`<h4>切換鈕上的名字</h4><ul class="rows cfgl"><li><span></span><span>${esc(S.myName)}｜${esc(S.name)}</span><span class="ra"><button class="x" type="button" data-fact="names" aria-label="改切換鈕上的名字" ${dis}>✎</button></span></li></ul>`;
+  h+=`<h4>要顯示哪些區塊</h4><ul class="rows cfgl">`+S.order.map((k,i)=>`<li><input type="checkbox" data-fset="show" data-k="${k}" ${S.hide[k]?"":"checked"} ${dis} aria-label="顯示「${esc(bn(k))}」"><span>${esc(bn(k))}</span><span class="ra"><button class="x" type="button" data-fact="ord" data-k="${k}" data-v="-1" ${i&&canWrite?"":"disabled"} aria-label="把「${esc(bn(k))}」往上移">↑</button><button class="x" type="button" data-fact="ord" data-k="${k}" data-v="1" ${i<S.order.length-1&&canWrite?"":"disabled"} aria-label="把「${esc(bn(k))}」往下移">↓</button>${k==="up"?`<button class="x" type="button" data-fact="cardname" data-k="up" aria-label="改「${esc(bn(k))}」的名稱" ${dis}>✎</button>`:""}</span></li>`).join("")+`</ul>`;
+  h+=`<h4>月曆格子</h4><div class="vcats"><label class="vck"><input type="checkbox" data-fset="who" ${S.who?"checked":""} ${dis}>名字放在事情前面</label></div><label class="vfl">每格最多顯示幾件<select class="cfgsel" data-fset="n" aria-label="每格最多顯示幾件" ${dis}>${[1,2,3,4,5,6,8,10].map(n=>`<option value="${n}" ${n===S.n?"selected":""}>${n} 件</option>`).join("")}</select></label>`;
+  h+=`<h4>「${esc(bn("up"))}」要列多久</h4><select class="cfgsel" data-fset="upDays" aria-label="要列多久" ${dis}>${[30,60,90,180,365].map(n=>`<option value="${n}" ${n===S.upDays?"selected":""}>${frDaysLabel(n)}</option>`).join("")}</select>`;
+  h+=`<h4>類別</h4>${hint("hcat","margin:0 0 6px")}<ul class="rows">`+S.cats.map(c=>{
+    const ar=fArm==="cat:"+c.k;
+    return `<li class="fcr"><button type="button" class="fsw" data-fact="catpal" data-k="${esc(c.k)}" style="background:var(--${c.c}-s)" aria-label="改「${esc(c.n)}」的顏色" aria-expanded="${fPal===c.k}" ${dis}></button><input data-fcat="n" data-k="${esc(c.k)}" maxlength="12" value="${esc(c.n)}" aria-label="類別名稱" ${dis}><button class="x${ar?" arm":""}" type="button" data-fact="catdel" data-k="${esc(c.k)}" ${S.cats.length<2||!canWrite?"disabled":""} aria-label="刪除「${esc(c.n)}」">${ar?"確定刪除":"×"}</button><label class="vck"><input type="checkbox" data-fcat="auto" data-k="${esc(c.k)}" ${c.auto?"checked":""} ${dis}>自動放到${esc(S.myName)}</label>${fPal===c.k?palGrid(c.c,"fr-pal",esc(c.k)):""}</li>`;
+  }).join("")+`</ul>`;
+  h+=`<form class="cmadd" data-fform="cat" autocomplete="off"><input data-fcatnew maxlength="12" placeholder="新類別，例如：考試" aria-label="新類別的名稱" ${dis}><button type="submit" ${dis}>新增類別</button></form>`;
+  h+=`<h4>字的大小（只改這台）</h4><select class="cfgsel" data-fui="fz" aria-label="字的大小">${[["s","小"],["m","一般"],["l","大"]].map(([k,n])=>`<option value="${k}" ${(UI.fz||"m")===k?"selected":""}>${n}</option>`).join("")}</select>`;
+  if(LDOK)h+=`<h4>淺色或深色（只改這台）</h4><select class="cfgsel" data-fui="th" aria-label="淺色或深色">${[["auto","跟著裝置"],["light","淺色"],["dark","深色"]].map(([k,n])=>`<option value="${k}" ${(UI.th||"auto")===k?"selected":""}>${n}</option>`).join("")}</select>`;
+  h+=hint("hui");
+  h+=`<div class="bkb" style="margin-top:14px"><button class="mb2${fArm==="reset"?" arm":""}" type="button" data-fact="reset" ${dis}>${fArm==="reset"?"再按一次，恢復預設":"恢復預設"}</button></div>${hint("hreset")}`;
+  el.innerHTML=h;
+}
+function frLay(S){
+  const day=$("fdet"),up=$("fupcard"),cfg=$("fcfgcard");
+  day.hidden=S.hide.day;up.hidden=S.hide.up;
+  S.order.forEach((k,i)=>{(k==="day"?day:up).style.order=String(i)});cfg.style.order="9";
+  $("fcfgh").textContent=frCardName("cfg",S);
+  [["fr-up",up],["fr-cfg",cfg]].forEach(([k,c])=>{const f=!ted&&frFolded(k),h=c.querySelector("h3");c.classList.toggle("folded",f);h.setAttribute("aria-expanded",String(!f));h.title=ted?"點一下改名稱":f?"點一下展開":"點一下收起"});
+}
+/* 存設定：先畫上去，存不成功再改回來 */
+async function frSaveS(patch,msg){
+  if(!db||!canWrite)return false;
+  const S=frS(),prev=FSET?JSON.parse(JSON.stringify(FSET)):null;
+  const d={name:S.name,myName:S.myName,cats:S.cats,hide:S.hide,nm:S.nm,order:S.order,n:S.n,who:S.who,upDays:S.upDays,tx:S.tx,off:S.off,...patch,at:new Date().toISOString()};
+  FSET=d;frRefresh();
+  if(!(await write(()=>db.doc("settings/friends").set(d)))){FSET=prev;frRefresh();return false}
+  if(msg)toast(msg,prev?{path:"settings/friends",data:{...prev,at:new Date().toISOString()}}:{path:"settings/friends",del:true});
+  return true;
+}
+/* 切換：進朋友行事曆時從我的行事曆選的那天開始；回來時捲回原本的位置 */
+function frSetMode(on,k){
+  const go=on&&okDate(k)&&k>=RANGE_MIN&&k<=RANGE_MAX;
+  if(on===fmode&&!go)return;
+  if(on!==fmode)FSCR[fmode?"f":"m"]=window.scrollY||window.pageYOffset||0;
+  if(on&&(!fmode||go)){const t=go?k:sel,d=pd(t);fy=d.getFullYear();fm=d.getMonth();fsel=t;fForm=null;fArm=null;fPal=null}
+  fmode=on;document.body.classList.toggle("fmode",on);
+  if(on)frRender();else{frSw();renderGrid();renderDetail()}
+  try{if(go){const el=$("fdet");if(el&&el.scrollIntoView)el.scrollIntoView({block:"start"})}else window.scrollTo(0,on?0:(FSCR.m||0))}catch(_){}
+}
+async function frCatDel(k){
+  const S=frS(),c=S.cats.find(x=>x.k===k);if(!c||S.cats.length<2)return;
+  const rest=S.cats.filter(x=>x.k!==k),fb=rest.find(x=>x.k==="oth")||rest[rest.length-1],S2={...S,cats:rest};
+  /* 這個類別的事改到「其他」；原本有沒有在我的行事曆，維持不變 */
+  const moved=FE.filter(f=>frCat(f,S).k===k),ops=[];
+  for(const f of moved){
+    const {id,...od}=f,nd={...od,cat:fb.k,at:new Date().toISOString()},was=frMine(f,S);
+    if(typeof f.mine==="boolean"||was!==frMine({cat:fb.k},S2))nd.mine=was;
+    if(!(await write(()=>db.doc("fevents/"+id).set(nd))))break;
+    ops.push({path:"fevents/"+id,data:od});
+  }
+  const prev=FSET?JSON.parse(JSON.stringify(FSET)):null;
+  if(!(await frSaveS({cats:rest})))return;
+  ops.push(prev?{path:"settings/friends",data:{...prev,at:new Date().toISOString()}}:{path:"settings/friends",del:true});
+  toast(moved.length?`已刪除類別「${c.n}」，原本的 ${moved.length} 件改到「${fb.n}」`:`已刪除類別「${c.n}」`,{ops});
+}
+/* 小視窗：改切換鈕的名字、改區塊名稱、改朋友行事曆裡的字 */
+function frDlgOpen(o){
+  fDlg=o;const d=$("fdlg");if(!d)return;
+  d.innerHTML=`<form autocomplete="off"><h3 class="hand">${esc(o.title)}</h3>${o.fields.map((f,i)=>`<label class="vfl">${esc(f.l)}${f.area?`<textarea data-fdl="${i}" rows="4" maxlength="${f.max||200}">${esc(f.v)}</textarea>`:`<input data-fdl="${i}" maxlength="${f.max||20}" value="${esc(f.v)}" placeholder="${esc(f.ph||"")}">`}</label>`).join("")}${o.offL?`<label class="vck"><input type="checkbox" data-fdo ${o.off?"checked":""}>${esc(o.offL)}</label>`:""}<p class="err" data-fde hidden></p><div class="bkb"><button type="submit" class="tdp">儲存</button><button type="button" class="mb2" data-fdb="no">取消</button>${o.reset?`<button type="button" class="mb2" data-fdb="reset">恢復原本的</button>`:""}</div></form>`;
+  try{d.showModal()}catch(_){d.setAttribute("open","")}
+  const i=d.querySelector("[data-fdl]");if(i){try{i.focus()}catch(_){}}
+}
+function frDlgClose(){fDlg=null;const d=$("fdlg");if(!d)return;try{if(d.open)d.close()}catch(_){}d.removeAttribute("open");d.innerHTML=""}
+function frNamesDlg(){
+  if(!canWrite||!db)return;const S=frS(),M="我的行事曆",F="朋友行事曆";
+  frDlgOpen({title:"改切換鈕上的名字",fields:[{l:"我的行事曆",v:S.myName,ph:M},{l:"朋友行事曆",v:S.name,ph:F}],
+    reset:S.myName!==M||S.name!==F?()=>frSaveS({myName:M,name:F},"名字改回原本的了。"):null,
+    save:async([a,b])=>{a=(a||M).slice(0,20);b=(b||F).slice(0,20);if(a===b)return "兩個名字要不一樣，才分得出來。";if(a===S.myName&&b===S.name)return;await frSaveS({myName:a,name:b},"切換鈕上的名字改好了。")}});
+}
+function frTextDlg(k){
+  if(!canWrite||!db)return;const S=frS(),d=frTxDefs(S)[k];if(!d)return;const hide=!!d[1],cur=frTxt(k,S);
+  frDlgOpen({title:"改這裡的文字",fields:[{l:"文字",v:cur,area:cur.length>20,max:200}],offL:hide?"藏起來，不要顯示":"",off:frOff(k,S),
+    reset:S.tx[k]||S.off[k]?()=>{const tx={...S.tx},off={...S.off};delete tx[k];delete off[k];return frSaveS({tx,off},"已恢復原本的文字。")}:null,
+    save:async([v],o)=>{if(!v&&!(hide&&o))return hide?"請填文字，或勾「藏起來」。":"文字不能空白。";const tx={...S.tx},off={...S.off};if(v&&v!==d[0])tx[k]=v.slice(0,200);else delete tx[k];if(hide&&o)off[k]=true;else delete off[k];await frSaveS({tx,off},hide&&o?"已藏起來，在「改畫面上的字」可以再打開。":"已修改。")}});
+}
+function frCardDlg(k){
+  if(!canWrite||!db)return;const S=frS(),def=k==="up"?"接下來":"版面設定";
+  frDlgOpen({title:"改區塊名稱",fields:[{l:"名稱",v:frCardName(k,S),ph:def}],offL:k==="up"?"藏起這一區（在「版面設定」可以再打開）":"",off:k==="up"&&S.hide.up,
+    reset:S.nm[k]?()=>frSaveS({nm:{...S.nm,[k]:""}},"已改回原本的名稱。"):null,
+    save:async([v],o)=>{const nm={...S.nm,[k]:v&&v!==def?v.slice(0,20):""},p={nm};let msg="已修改名稱。";if(k==="up"){p.hide={...S.hide,up:!!o};if(o)msg=`已藏起「${v||def}」，資料都還在。`}await frSaveS(p,msg)}});
+}
+{
+  const fv=$("fview");
+  /* 切換鈕、我的行事曆裡的「到朋友行事曆看」、朋友行事曆裡的按鈕 */
+  document.addEventListener("click",async ev=>{
+    const t=ev.target;if(!t||!t.closest)return;
+    const sw=t.closest("button[data-fsw]");if(sw){frSetMode(sw.dataset.fsw==="f");return}
+    if(t.closest("#vswed")){frNamesDlg();return}
+    const g=t.closest('button[data-fact="goto"]');if(g){frSetMode(true,g.dataset.k);return}
+    if(!fv.contains(t))return;
+    if(ted){
+      const ch=t.closest("#fupcard>h3,#fcfgcard>h3");if(ch){ev.preventDefault();frCardDlg(ch.parentElement.id==="fupcard"?"up":"cfg");return}
+      const x=t.closest("[data-ftx]");if(x){ev.preventDefault();frTextDlg(x.dataset.ftx);return}
+    }
+    const hf=t.closest("[data-ffold]");if(hf&&!ted&&!t.closest("button,a,input,select,textarea,label")){frFoldTog(hf.dataset.ffold);return}
+    const pl=t.closest('button[data-act="fr-pal"]');
+    if(pl){
+      const S=frS(),k=pl.dataset.key,col=pl.dataset.color,c=S.cats.find(x=>x.k===k);fPal=null;
+      if(c&&PALIDS.has(col)&&c.c!==col)await frSaveS({cats:S.cats.map(x=>x.k===k?{...x,c:col}:x)},`「${c.n}」換成${palName(col)}色。`);else frCfg(frS());
+      return;
+    }
+    const wb=t.closest("button[data-fwho]");if(wb){fWho=wb.dataset.fwho;frUp(frS());return}
+    const gb=t.closest("button[data-fgo]");
+    if(gb){fForm=null;frGoDay(gb.dataset.fgo);const el=$("fdet");if(el&&!el.hidden&&el.scrollIntoView){try{el.scrollIntoView({behavior:"smooth",block:"start"})}catch(_){}}return}
+    const b=t.closest("button[data-fact]");if(!b)return;
+    const a=b.dataset.fact,S=frS();
+    if(fArm&&a!=="catdel"&&a!=="reset"){fArm=null;frCfg(S)}
+    if(a==="add"){if(fForm&&!fForm.id)fForm=null;else frOpenAdd();frDayP(S);const i=fv.querySelector('#frf [data-ff="who"]');if(i){try{i.focus()}catch(_){}}return}
+    if(a==="edit"){if(fForm&&fForm.id===b.dataset.id)fForm=null;else frOpenEdit(b.dataset.id);frDayP(S);return}
+    if(a==="fcancel"){fForm=null;frDayP(S);return}
+    if(a==="del"){await frDel(b.dataset.id);return}
+    if(a==="ord"){const o=S.order.slice(),i=o.indexOf(b.dataset.k),j=i+Number(b.dataset.v);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];await frSaveS({order:o},"已調整順序。");return}
+    if(a==="names"){frNamesDlg();return}
+    if(a==="cardname"){frCardDlg(b.dataset.k);return}
+    if(a==="ted"){const m=document.querySelector('#cfgbody [data-act="ted"]');if(m&&!m.disabled)m.click();return}
+    if(a==="catpal"){fPal=fPal===b.dataset.k?null:b.dataset.k;frCfg(S);return}
+    if(a==="catdel"){
+      const k=b.dataset.k;
+      if(fArm!=="cat:"+k){fArm="cat:"+k;frCfg(S);setTimeout(()=>{if(fArm==="cat:"+k){fArm=null;frCfg(frS())}},4000);return}
+      fArm=null;await frCatDel(k);return;
+    }
+    if(a==="reset"){
+      if(fArm!=="reset"){fArm="reset";frCfg(S);setTimeout(()=>{if(fArm==="reset"){fArm=null;frCfg(frS())}},4000);return}
+      fArm=null;fPal=null;
+      const prev=FSET?JSON.parse(JSON.stringify(FSET)):null;
+      if(!prev){frCfg(frS());toast("已經是預設了。");return}
+      if(await write(()=>db.doc("settings/friends").delete())){FSET=null;frRefresh();toast("已恢復預設，朋友的事都還在。",{path:"settings/friends",data:{...prev,at:new Date().toISOString()}})}
+      return;
+    }
+  });
+  const dl=$("fdlg");
+  dl.addEventListener("cancel",ev=>{ev.preventDefault();frDlgClose()});
+  dl.addEventListener("click",async ev=>{if(ev.target===dl){frDlgClose();return}const b=ev.target.closest&&ev.target.closest("[data-fdb]");if(!b)return;const r=b.dataset.fdb==="reset"&&fDlg&&fDlg.reset;frDlgClose();if(r)await r()});
+  dl.addEventListener("submit",async ev=>{ev.preventDefault();if(!fDlg)return;const vals=[...dl.querySelectorAll("[data-fdl]")].map(x=>x.value.trim()),o=dl.querySelector("[data-fdo]"),e=await fDlg.save(vals,!!(o&&o.checked));if(typeof e==="string"){const p=dl.querySelector("[data-fde]");if(p){p.textContent=e;p.hidden=false}}else frDlgClose()});
+  fv.addEventListener("keydown",ev=>{const h=ev.target;if(!h||!h.dataset||!h.dataset.ffold)return;if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();frFoldTog(h.dataset.ffold)}});
+  fv.addEventListener("input",ev=>frFF(ev.target));
+  fv.addEventListener("change",async ev=>{
+    const el=ev.target;if(!el||!el.dataset)return;
+    if(el.dataset.ff){frFF(el);return}
+    if(el.dataset.fui==="fz"||el.dataset.fui==="th"){saveUI({[el.dataset.fui]:el.value});renderCfg();return}
+    if(!db||!canWrite)return;
+    const S=frS();
+    if(el.dataset.fact==="mine"){
+      const f=FE.find(x=>x.id===el.dataset.id);if(!f)return;
+      const on=el.checked,{id,...od}=f;
+      if(await write(()=>db.doc("fevents/"+id).update({mine:on,at:new Date().toISOString()})))toast(on?`已放到${S.myName}：${frLabel(f,true)}`:`已從${S.myName}拿掉：${frLabel(f,true)}`,{path:"fevents/"+id,data:od});
+      else el.checked=!on;
+      return;
+    }
+    const a=el.dataset.fset;
+    if(a==="show"){const k=el.dataset.k,n=k==="day"?"這天的事":(S.nm.up||"接下來");await frSaveS({hide:{...S.hide,[k]:!el.checked}},el.checked?`「${n}」會顯示。`:`已藏起「${n}」，資料都還在。`);return}
+    if(a==="who"){await frSaveS({who:el.checked},el.checked?"格子裡會寫朋友的名字。":"格子裡只寫事情。");return}
+    if(a==="n"){await frSaveS({n:Number(el.value)},`每格最多顯示 ${el.value} 件。`);return}
+    if(a==="upDays"){await frSaveS({upDays:Number(el.value)},`會列出${frDaysLabel(Number(el.value))}內的事。`);return}
+    const fc=el.dataset.fcat,c=fc&&S.cats.find(x=>x.k===el.dataset.k);
+    if(fc==="n"&&c){const v=el.value.trim().slice(0,12);if(!v){el.value=c.n;toast("類別名稱不能空白。");return}if(v===c.n)return;await frSaveS({cats:S.cats.map(x=>x.k===c.k?{...x,n:v}:x)},`類別改名為「${v}」。`);return}
+    if(fc==="auto"&&c){const on=el.checked;await frSaveS({cats:S.cats.map(x=>x.k===c.k?{...x,auto:on}:x)},on?`「${c.n}」的事會自動放到${S.myName}（自己改過的不變）。`:`「${c.n}」的事不會自動放到${S.myName}（自己改過的不變）。`);return}
+  });
+  fv.addEventListener("submit",async ev=>{
+    ev.preventDefault();const f=ev.target;
+    if(f.id==="frf"){await frSubmit();return}
+    if(!db||!canWrite)return;
+    const S=frS(),k=f.dataset.fform;
+    if(k==="cat"){
+      const i=f.querySelector("[data-fcatnew]"),v=i?i.value.trim().slice(0,12):"";
+      if(!v){toast("請先打類別的名稱。");return}
+      if(S.cats.some(c=>c.n===v)){toast(`已經有「${v}」了。`);return}
+      const used=new Set(S.cats.map(c=>c.c)),col=["lavender","mint","peach","coral","indigo","lime","cyan","tan","magenta","olive","navy","maroon","forest","gray"].find(p=>!used.has(p)&&PALIDS.has(p))||"gray";
+      await frSaveS({cats:[...S.cats,{k:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n:v,c:col,auto:false}]},`已新增類別「${v}」。`);
+    }
+  });
+  $("fgrid").addEventListener("click",ev=>{const c=ev.target.closest("button.cell");if(!c||!okDate(c.dataset.fk))return;fsel=c.dataset.fk;fForm=null;const S=frS();frGrid(S);frDayP(S)});
+  $("fprev").addEventListener("click",()=>{if(mIdx(fy,fm)<=MIN_M)return;fm--;if(fm<0){fm=11;fy--}frRender()});
+  $("fnext").addEventListener("click",()=>{if(mIdx(fy,fm)>=MAX_M)return;fm++;if(fm>11){fm=0;fy++}frRender()});
+  $("ftday").addEventListener("click",()=>{fForm=null;frGoDay(today)});
+  /* 在朋友行事曆裡不開搜尋（搜尋只找我的行事曆） */
+  window.addEventListener("keydown",ev=>{if(!fmode||ev.key!=="/")return;const t=ev.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;ev.stopImmediatePropagation()},true);
+  /* 標題下面的切換鈕捲出畫面後，上面會浮出一個小的，隨時可以切換 */
+  const sw=$("vsw");
+  if(sw&&"IntersectionObserver" in window){try{new IntersectionObserver(es=>{for(const e of es)frOut=!e.isIntersecting&&e.boundingClientRect.top<0;const cl=$("vswf");if(cl)cl.hidden=!frOut}).observe(sw)}catch(_){}}
+  /* 離線版標題旁的「☁ 已同步」：在朋友行事曆按下去時，先回到我的行事曆，才看得到同步那一區 */
+  document.addEventListener("click",ev=>{if(fmode&&ev.target&&ev.target.closest&&ev.target.closest("#sychip"))frSetMode(false)},true);
+  /* 這個頁面換新版本時會重新載入：朋友行事曆開到哪一天、還沒存的表單，會放回去 */
+  try{
+    const h=window.claude&&window.claude.hot;
+    if(h&&typeof h.snapshot==="function"){
+      const snap=()=>({fr:{on:fmode,s:fsel,f:fForm?{id:fForm.id,had:!!fForm.had,t:fForm.t||{},d:fForm.d}:null}});
+      frSnap=()=>{try{h.snapshot(snap)}catch(_){}};frSnap();
+      const back=d=>{try{
+        const x=d&&d.fr;if(!x||!x.on||!okDate(x.s)||x.s<RANGE_MIN||x.s>RANGE_MAX)return;
+        const t=pd(x.s);fy=t.getFullYear();fm=t.getMonth();fsel=x.s;
+        fForm=x.f&&x.f.d&&typeof x.f.d==="object"?{id:typeof x.f.id==="string"?x.f.id:null,had:!!x.f.had,t:x.f.t&&typeof x.f.t==="object"?x.f.t:{},err:"",d:x.f.d}:null;
+        fmode=true;document.body.classList.add("fmode");frRender();
+      }catch(_){}};
+      if(typeof h.ready==="function")h.ready(back);
+    }
+  }catch(_){}
+}
+
 setInterval(()=>{if(checkDay())all()},60000);
 
 all();
@@ -3061,6 +3625,8 @@ const norm=(snap,fn)=>snap.docs.map(d=>({id:d.id,...(d.data()||{})})).filter(fn)
     renderTrash();
   },fail);
   db.collection("undated").onSnapshot(s=>{UD=norm(s,u=>u.title).sort((a,b)=>(a.order||99)-(b.order||99));renderLists()},fail);
+  db.collection("fevents").onSnapshot(s=>{FE=norm(s,f=>okDate(f.start)&&(!f.end||okDate(f.end))&&typeof f.title==="string"&&!!f.title.trim()&&(f.who===undefined||typeof f.who==="string"));if(fForm&&fForm.id&&!FE.some(x=>x.id===fForm.id))fForm=null;renderGrid();renderDetail();frRender()},fail);
+  db.doc("settings/friends").onSnapshot(s=>{const v=s.exists?s.data():null;FSET=v&&typeof v==="object"?v:null;renderGrid();renderDetail();frRender()},()=>{});
   db.collection("lists").onSnapshot(s=>{LS=norm(s,l=>typeof l.title==="string").sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)||String(a.at||"").localeCompare(String(b.at||"")));renderCL()},fail);
 })();
 }
