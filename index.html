@@ -655,6 +655,7 @@ body:not(.fmode) #fsrch,body:not(.fmode) #fsrchb{display:none!important}
 #fdlg .fpdel .fpdanger{background:#c0392b;border-color:#c0392b;color:#fff}
 #fdlg .fpmv{display:flex;gap:8px}
 #fdlg .fpmv select{flex:1 1 auto;min-width:0;height:44px;padding:0 8px;font:inherit;font-size:max(16px,calc(16px*var(--fz,1)));border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.ef .fhint{margin:-4px 0 0;color:var(--mute);font-size:calc(12px*var(--fz,1));line-height:1.45}
 #fdlg .hint{margin:12px 0 0;color:var(--mute);font-size:calc(13px*var(--fz,1));line-height:1.5}
 #fdlg .fpdel .hint,#fdlg .fppl .hint{margin:0}
 #fdlg .empty{margin:12px 0 0;color:var(--mute)}
@@ -3404,7 +3405,18 @@ function frEnd(f){return frRanged(f)?f.end:f.start}
 function frHasOv(k){return Object.prototype.hasOwnProperty.call(FDX,k)}
 function frHasX(k,S){return !!S.xMark&&(frHasOv(k)?FDX[k]===true:k<today)}
 function frOn(f,k){return f.yearly?k.slice(5)===frMD(f,Number(k.slice(0,4))):(k>=f.start&&k<=frEnd(f))}
-function frTime(f){return f.time||"整天"}
+/* 朋友的事的時間："08:45" 或 "08:45–12:25"。跨好幾天的事：開始時間算第一天、結束時間算最後一天，中間幾天是整天 */
+function frTimes(f){const m=String(f&&f.time||"").trim().match(/^(\d{2}:\d{2})(?:\s*[–-]\s*(\d{2}:\d{2}))?$/);return m?[m[1],m[2]||""]:["",""]}
+function frTime(f,k){
+  const raw=String(f&&f.time||"").trim();if(!raw)return "整天";
+  const [a,b]=frTimes(f);if(!a)return raw;
+  if(!frRanged(f)||!k)return b?a+"–"+b:a;
+  if(k===f.start)return a+" 起";
+  if(k===f.end)return b?"到 "+b:"整天";
+  return "整天";
+}
+/* 跨好幾天的事：日期連同時間，例如「1/4 08:45–1/10 15:35」 */
+function frSpan(f){const [a,b]=frTimes(f);return `${md(f.start)}${a?" "+a:""}–${md(f.end)}${b?" "+b:""}`}
 function frLabel(f,w){return (w&&f.who?f.who+"：":"")+f.title}
 /* ---------- 朋友行事曆的倒數：自己一組，放在最上面一排（跟我的行事曆一樣）；連到朋友的事時日期跟著走，每年重複的（生日）會跳到下一次 ---------- */
 function frCdItem(c){return c&&c.fev?FE.find(f=>f.id===c.fev)||null:null}
@@ -3454,8 +3466,8 @@ function frMyRow(e,S,k){
 }
 /* 我的行事曆當天清單裡的「朋友的事」 */
 function frRowMain(f,S,k){
-  const c=frCat(f,S),meta=[c.n,frRanged(f)?`${md(f.start)}–${md(f.end)}`:"",f.yearly?"每年":""].filter(Boolean).join("・");
-  return `<div class="ev frow"><span class="dot frdot" style="background:var(--${c.c}-s)" aria-hidden="true"></span><div><div class="tm">${esc(frTime(f))}</div><div class="ti">${esc(frLabel(f,true))}</div>${f.note?`<div class="frnote">${esc(f.note)}</div>`:""}<div class="prog" style="margin:0">${esc(meta)}</div></div><div class="ebs"><button class="eb" type="button" data-fact="goto" data-k="${esc(k)}">到${esc(S.name)}看</button></div></div>`;
+  const c=frCat(f,S),meta=[c.n,frRanged(f)?frSpan(f):"",f.yearly?"每年":""].filter(Boolean).join("・");
+  return `<div class="ev frow"><span class="dot frdot" style="background:var(--${c.c}-s)" aria-hidden="true"></span><div><div class="tm">${esc(frTime(f,k))}</div><div class="ti">${esc(frLabel(f,true))}</div>${f.note?`<div class="frnote">${esc(f.note)}</div>`:""}<div class="prog" style="margin:0">${esc(meta)}</div></div><div class="ebs"><button class="eb" type="button" data-fact="goto" data-k="${esc(k)}">到${esc(S.name)}看</button></div></div>`;
 }
 function frSw(){
   const S=frS();
@@ -3499,15 +3511,15 @@ function frDayP(S){
   if(S.xMark){const xOn=frHasX(fsel,S),ov=frHasOv(fsel),why=ov?"（手動）":xOn?"（自動：日子過了）":"（還沒過這天）";
     h+=`<p class="xrow"><span>${xOn?"這天打了 ╳":"這天沒有 ╳"}${why}</span>${canWrite?`<button class="mb2" type="button" data-fact="${xOn?"xoff":"xon"}">${xOn?"拿掉 ╳":"打上 ╳"}</button>${ov?`<button class="mb2" type="button" data-fact="xauto">改回自動</button>`:""}`:""}</p>`}
   if(!list.length){const nx=frNext(fsel),e=frTx("empty",S)+(nx&&(ted||!frOff("next",S))?`${frTx("next",S)}${md(nx.d)} ${wd(nx.d)} ${esc(frLabel(nx.f,true))}`:"");if(e)h+=`<p class="empty">${e}</p>`}
-  else h+=`<div class="evs">${list.map(f=>frRowF(f,S)).join("")}</div>`;
+  else h+=`<div class="evs">${list.map(f=>frRowF(f,S,fsel)).join("")}</div>`;
   if(canWrite)h+=fForm&&!fForm.id?frFormHTML(S):`<button class="mb2 addev" type="button" data-fact="add">${frTx("add",S)}</button>`;
   {const my=frMyList(inst(Number(fsel.slice(0,4))),fsel);if(my.length){const hd=frTx("myhead",S);h+=`${hd?`<p class="sub">${hd}</p>`:""}<div class="evs frevs">${my.map(e=>frMyRow(e,S,fsel)).join("")}</div>`}}
   el.innerHTML=h;box.classList.toggle("ffold",fd);
 }
-function frRowF(f,S){
+function frRowF(f,S,k){
   const c=frCat(f,S),mine=frMine(f,S),ed=!!fForm&&fForm.id===f.id;
-  const meta=[c.n,frRanged(f)?`${md(f.start)}–${md(f.end)}，共 ${frDays(f)} 天`:"",f.yearly?"每年":""].filter(Boolean).join("・");
-  let r=`<div class="ev frow" data-id="${esc(f.id)}"><span class="dot frdot" style="background:var(--${c.c}-s)" aria-hidden="true"></span><div><div class="tm">${esc(frTime(f))}</div><div class="ti">${esc(frLabel(f,true))}</div>${f.note?`<div class="frnote">${esc(f.note)}</div>`:""}<div class="prog" style="margin:0">${esc(meta)}</div>${canWrite?`<label class="vck frmine"><input type="checkbox" data-fact="mine" data-id="${esc(f.id)}" ${mine?"checked":""}>${frTx("mine",S)}</label>`:mine&&!frOff("inmine",S)?`<div class="prog" style="margin:0">${frTx("inmine",S)}</div>`:""}</div>${canWrite?`<div class="ebs"><button class="eb" type="button" data-fact="edit" data-id="${esc(f.id)}">${ed?"收起":"編輯"}</button><button class="eb del" type="button" data-fact="del" data-id="${esc(f.id)}">刪除</button></div>`:""}</div>`;
+  const meta=[c.n,frRanged(f)?`${frSpan(f)}，共 ${frDays(f)} 天`:"",f.yearly?"每年":""].filter(Boolean).join("・");
+  let r=`<div class="ev frow" data-id="${esc(f.id)}"><span class="dot frdot" style="background:var(--${c.c}-s)" aria-hidden="true"></span><div><div class="tm">${esc(frTime(f,k||fsel))}</div><div class="ti">${esc(frLabel(f,true))}</div>${f.note?`<div class="frnote">${esc(f.note)}</div>`:""}<div class="prog" style="margin:0">${esc(meta)}</div>${canWrite?`<label class="vck frmine"><input type="checkbox" data-fact="mine" data-id="${esc(f.id)}" ${mine?"checked":""}>${frTx("mine",S)}</label>`:mine&&!frOff("inmine",S)?`<div class="prog" style="margin:0">${frTx("inmine",S)}</div>`:""}</div>${canWrite?`<div class="ebs"><button class="eb" type="button" data-fact="edit" data-id="${esc(f.id)}">${ed?"收起":"編輯"}</button><button class="eb del" type="button" data-fact="del" data-id="${esc(f.id)}">刪除</button></div>`:""}</div>`;
   if(ed)r+=frFormHTML(S);
   return r;
 }
@@ -3538,8 +3550,10 @@ function frFormHTML(S){
 <label class="row">事情<input data-ff="title" maxlength="40" value="${esc(d.title)}" placeholder="例如：出國、上船工作、生日"></label>
 <label><span data-ffl="start">${d.yearly?"日期":"開始日期"}</span><input type="date" data-ff="start" max="${RANGE_MAX}" value="${esc(d.start)}" aria-label="開始日期"></label>
 <label>結束日期（多天才填）<input type="date" data-ff="end" min="${esc(d.start)}" max="${RANGE_MAX}" value="${d.yearly?"":esc(d.end)}" ${d.yearly?"disabled":""}></label>
-<label>時間（可不填）<input type="time" data-ff="time" value="${esc(d.time)}" aria-label="時間"></label>
-<label class="chkl"><input type="checkbox" data-ff="yearly" ${d.yearly?"checked":""}>每年重複（例如生日）</label>
+<label>開始時間（可不填）<input type="time" data-ff="time" value="${esc(d.time)}" aria-label="開始時間"></label>
+<label>結束時間（可不填）<input type="time" data-ff="etime" value="${esc(d.etime||"")}" aria-label="結束時間"></label>
+<p class="fhint row">跨好幾天的事：開始時間算第一天，結束時間算最後一天。</p>
+<label class="chkl row"><input type="checkbox" data-ff="yearly" ${d.yearly?"checked":""}>每年重複（例如生日）</label>
 <label class="row">備註（可不填）<textarea data-ff="note" rows="2" maxlength="200">${esc(d.note)}</textarea></label>
 <label class="chkl row"><input type="checkbox" data-ff="mine" ${d.mine?"checked":""}>${esc(frTxt("mine",S))}</label>
 ${fForm.err?`<p class="err row" role="alert">${esc(fForm.err)}</p>`:""}
@@ -3549,11 +3563,11 @@ ${fForm.err?`<p class="err row" role="alert">${esc(fForm.err)}</p>`:""}
 }
 function frOpenAdd(){
   const S=frS(),c=S.cats.find(x=>x.k==="oth")||S.cats[0];
-  fForm={id:null,had:false,t:{},err:"",d:{who:fWho||"",title:"",cat:c.k,start:fsel,end:"",time:"",yearly:c.k==="bday",note:"",mine:!!c.auto}};
+  fForm={id:null,had:false,t:{},err:"",d:{who:fWho||"",title:"",cat:c.k,start:fsel,end:"",time:"",etime:"",yearly:c.k==="bday",note:"",mine:!!c.auto}};
 }
 function frOpenEdit(id){
-  const f=FE.find(x=>x.id===id);if(!f)return;const S=frS();
-  fForm={id,had:typeof f.mine==="boolean",t:{},err:"",d:{who:f.who||"",title:f.title||"",cat:frCat(f,S).k,start:f.start,end:frRanged(f)?f.end:"",time:f.time||"",yearly:!!f.yearly,note:f.note||"",mine:frMine(f,S)}};
+  const f=FE.find(x=>x.id===id);if(!f)return;const S=frS(),[ta,tb]=frTimes(f);
+  fForm={id,had:typeof f.mine==="boolean",t:{},err:"",d:{who:f.who||"",title:f.title||"",cat:frCat(f,S).k,start:f.start,end:frRanged(f)?f.end:"",time:ta,etime:tb,yearly:!!f.yearly,note:f.note||"",mine:frMine(f,S)}};
 }
 /* 表單：打字時只記下來，不重畫（才不會打到一半跳掉） */
 function frFF(el){
@@ -3601,11 +3615,14 @@ async function frSubmit(){
   const end=!yearly&&okDate(d.end)?d.end:"";
   if(end&&end<d.start)return err("結束日期不能比開始日期早。");
   if(end>RANGE_MAX)return err("結束日期太遠了，月曆只到 2099 年。");
-  const tm=String(d.time||"").trim();if(tm&&!/^\d{2}:\d{2}$/.test(tm))return err("時間的格式不對。");
+  const tm=String(d.time||"").trim(),te=String(d.etime||"").trim();if(tm&&!/^\d{2}:\d{2}$/.test(tm))return err("時間的格式不對。");
+  if(te&&!/^\d{2}:\d{2}$/.test(te))return err("結束時間的格式不對。");
+  if(te&&!tm)return err("有結束時間的話，開始時間也要填。");
+  if(te&&!(end&&end>d.start)&&te<=tm)return err("結束時間要比開始時間晚。");
   const c=S.cats.find(x=>x.k===d.cat)||frCat({},S);
   const data={who,title,cat:c.k,start:d.start,at:new Date().toISOString()};
   if(end&&end>d.start)data.end=end;
-  if(tm)data.time=tm;
+  if(tm)data.time=te?tm+"–"+te:tm;
   if(yearly)data.yearly=true;
   const note=String(d.note||"").trim();if(note)data.note=note.slice(0,200);
   if(fForm.had||!!d.mine!==!!c.auto)data.mine=!!d.mine;
@@ -3655,7 +3672,7 @@ function frUp(S){
   if(!occ.length)h+=`<p class="empty">${frDaysLabel(S.upDays)}內沒有${fWho?esc(fWho)+"的":"朋友的"}事。</p>`;
   else h+=occ.map(({f,d,e})=>{
     const c=frCat(f,S),on=d<today;
-    const meta=[esc(c.n),esc(f.time||""),d!==e?`${on?"進行中，":""}${md(d)}–${md(e)}`:"",f.yearly?"每年":"",frMine(f,S)?frTx("inmine",S):""].filter(Boolean).join("・");
+    const rg=frRanged(f),meta=[esc(c.n),f.time&&!rg?esc(frTime(f)):"",d!==e?`${on?"進行中，":""}${rg?esc(frSpan(f)):`${md(d)}–${md(e)}`}`:"",f.yearly?"每年":"",frMine(f,S)?frTx("inmine",S):""].filter(Boolean).join("・");
     return `<button class="ag pg fupr" type="button" data-fgo="${on?today:d}"><div><div class="d">${md(d)}</div><div class="w">${wd(d)}</div></div><div><div class="t"><span class="dot" style="background:var(--${c.c}-s)"></span>${esc(frLabel(f,true))}</div><div class="m">${meta}${f.note?`<br>${esc(f.note)}`:""}</div></div></button>`;
   }).join("");
   el.innerHTML=h;
@@ -3762,7 +3779,7 @@ function frSrRender(S){
       const toks=srToks(fSr.q),res=frSrRun(S),cy=String(now.getFullYear());
       const fut=res.filter(r=>r.fut).sort((a,b)=>a.k.localeCompare(b.k)||frSort(a.f,b.f)),past=res.filter(r=>!r.fut).sort((a,b)=>b.k.localeCompare(a.k)||frSort(a.f,b.f));
       res.forEach(r=>{for(let d=pd(r.k),e=pd(r.ke),i=0;d<=e&&i<62;d.setDate(d.getDate()+1),i++)hits.add(key(d))});
-      const row=r=>{const f=r.f,meta=[r.c.n,f.yearly?"每年":"",f.time||"",frMine(f,S)?frTxt("inmine",S):"",f.note||""].filter(Boolean).join("・");
+      const row=r=>{const f=r.f,meta=[r.c.n,f.yearly?"每年":"",f.time?(frRanged(f)?frSpan(f):frTime(f)):"",frMine(f,S)?frTxt("inmine",S):"",f.note||""].filter(Boolean).join("・");
         return `<button type="button" class="sr" data-fsrk="${r.k<today&&r.ke>=today?today:r.k}" data-fsrid="${esc(f.id)}"><span class="srd"><b>${r.k.slice(0,4)!==cy?r.k.slice(0,4)+"/":""}${md(r.k)}${r.ke!==r.k?"–"+md(r.ke):""}</b><i>${wd(r.k)}</i></span><span class="srm"><span class="srt"><span class="dot" style="background:var(--${r.c.c}-s)"></span>${srHL(frLabel(f,true),toks)}</span>${meta?`<span class="srx">${srHL(meta,toks)}</span>`:""}</span></button>`};
       const LIM=150;let n=0;
       const sec=(title,list)=>{if(!list.length)return "";let h=title?`<p class="srsec">${title}</p>`:"",lm="";for(const r of list){if(n>=LIM)break;const m=r.k.slice(0,7);if(m!==lm){h+=`<p class="srmh">${Number(m.slice(0,4))} 年 ${Number(m.slice(5))} 月</p>`;lm=m}h+=row(r);n++}return h};
