@@ -791,12 +791,69 @@ body:not(.pmode) #pview{display:none!important}
 .pview #pl-copybox{min-height:160px;margin-top:8px}
 .pview .ptips p{margin:0 0 10px;line-height:1.65}
 .ted [data-ptx]{outline:1.5px dashed var(--focus);outline-offset:2px;border-radius:4px;cursor:pointer}
+/* 同儕紀錄的大月曆（跟我的行事曆一樣的格子；色條一個人一個顏色） */
+.pview .plcal{margin:0 0 18px}
+.pview .plnav{margin:0 0 10px}
+.pview .plleg{margin:0 0 10px;gap:6px;align-items:center}
+.pview .plleg[hidden]{display:none!important}
+.pview .plcal,.pview .pldet{scroll-margin-top:76px}
+.pview .plleg .plgl{font-size:calc(13px*var(--fz,1));color:var(--mute);margin-right:2px}
+.pview .plleg .plgb{display:inline-flex;align-items:center;white-space:nowrap;min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:calc(14px*var(--fz,1));cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pview .plleg .plgb.plgadd{color:var(--mute)}
+.pview .plleg .plgs{cursor:default}
+.pview .plleg button.plgb:hover{border-color:var(--mute)}
+.pview .plleg .plgb:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.pview .plleg .lghint{margin-top:2px}
+.pview .pltape{cursor:pointer}
+.pview .pldet{margin-top:14px}
+.pview .pldet>h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
+.pview .pldet>h3 .prog{margin-left:0}
+.pview .pldet .empty{margin:2px 0 12px}
+.pview .pldet .pent:last-of-type{margin-bottom:12px}
+@media(max-width:600px){
+  .pview .pltape{height:auto;padding:2px 3px;font-size:calc(12px*var(--fz,1));line-height:calc(15px*var(--fz,1));white-space:normal}
+  .pview .pltape .short{display:block}
+  .pview .pltape .plw{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+  .pview .pltape .plt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:break-all}
+}
+/* 編輯對象的小視窗（名字、順序、從名單拿掉；加名字） */
+#pldlg{width:min(480px,calc(100% - 24px));max-height:min(90vh,780px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--bg);color:var(--ink)}
+#pldlg::backdrop{background:rgb(0 0 0/.45)}
+#pldlg form{display:grid;gap:14px}
+#pldlg h3{margin:0;font-size:calc(20px*var(--fz,1));overflow-wrap:anywhere}
+#pldlg h3:focus{outline:none}
+#pldlg .plps{display:grid;gap:6px}
+#pldlg .plpl{font-size:calc(14px*var(--fz,1));color:var(--mute)}
+#pldlg .plph{margin:0;font-size:calc(12px*var(--fz,1));color:var(--mute)}
+#pldlg .plpo{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#pldlg .plpo span{flex:1 1 100%;font-size:calc(15px*var(--fz,1))}
+#pldlg .plpo .mb2{min-height:42px;padding:0 16px;font-size:calc(15px*var(--fz,1))}
+#pldlg .plpo .mb2:disabled{opacity:.4;cursor:default}
+#pldlg .plrm{min-height:42px;padding:0 16px;font-size:calc(15px*var(--fz,1));color:var(--major-i)}
+#pldlg .plrm.arm{background:#c0392b;border-color:#c0392b;color:#fff}
+#pldlg .err{margin:0;color:var(--major-i)}
+#pldlg .bkb{display:flex;flex-wrap:wrap;gap:8px}
+#pldlg .bkb .mb2{min-height:46px;padding:0 18px;font-size:calc(15px*var(--fz,1))}
+#pldlg .tdp{flex:1 1 8em;min-height:46px;padding:0 20px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-size:calc(16px*var(--fz,1));font-weight:700;cursor:pointer}
+#pldlg .tdp:disabled{opacity:.5}
 /* 我的行事曆當天清單裡的同儕紀錄 */
 .plrow .pldot{width:12px;height:12px;border-radius:50%;margin:6px 0 0 6px;background:var(--mute)}
 .plrow .ti{overflow-wrap:anywhere}
 </style>
 <section class="band pview" id="pview" aria-labelledby="plttl">
   <div class="plhead"><h2 class="hand" id="plttl">同儕互動與反應紀錄</h2><p class="plsub"><span data-ptx="sub">和同學、朋友之間的互動都記在這裡，之後回頭找自己和別人想法的差異、自己的反應模式。</span></p><div class="plstats" id="plstats"></div></div>
+  <div class="plcal" id="plcal" role="group" aria-label="同儕紀錄月曆">
+    <div class="nav plnav">
+      <button class="nb" id="plprev" type="button" data-pcal="prev" aria-label="上個月">‹</button>
+      <h2 class="hand" id="plmlabel">2026 年 12 月</h2>
+      <button class="nb" id="plnext" type="button" data-pcal="next" aria-label="下個月">›</button>
+      <button class="nb t" id="pltday" type="button" data-pcal="today">今天</button>
+    </div>
+    <div class="legend plleg" id="plleg" hidden></div>
+    <div class="wk" id="plwk"></div>
+    <div class="grid" id="plgrid"></div>
+    <div class="detail pldet" id="pldet"><div id="pldinfo" aria-live="polite"></div></div>
+  </div>
   <div class="plcards">
     <div class="card" id="pc-form"><h3 class="hand" data-pfold="form" role="button" tabindex="0"><span data-ptx="c:form">寫一則新紀錄</span><span class="prog" id="pfmode"></span></h3>
       <form id="pform" autocomplete="off" novalidate>
@@ -842,6 +899,7 @@ body:not(.pmode) #pview{display:none!important}
     </div>
   </div>
 </section>
+<dialog id="pldlg" aria-label="編輯對象"></dialog>
 <div id="tedbar" hidden><span>點有虛線框的字，就能改名稱、改文字或藏起來</span><button type="button" id="tedok">完成</button></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo" type="button">復原</button></div>
 
@@ -1251,6 +1309,9 @@ const PL_GROUPS={me:"我的部分",other:"對方的部分"},PL_FDEF=Object.fromE
 const PL_CARDS={form:"寫一則新紀錄",list:"紀錄",mine:"我自己的發現",tips:"記錄的三個提醒",cfg:"這本紀錄的設定"},PL_FD={tips:1,cfg:1};
 const PL_EMOS=["開心","放鬆","期待","緊張","焦慮","生氣","煩躁","難過","委屈","失望","尷尬","愧疚","無奈"];
 const PL_DK="wen-plog-draft",PL_LK="wen-plog-ui";
+/* 同儕紀錄的大月曆：名字先不分顏色，色條統一用灰藍 */
+const PL_BAR="slate";
+let plY=2026,plM=0,plSel="",plRet="",pDlg=null;
 let PL=[],PLRAW={},PSET=null,PNOTES="",pmode=false,plSC=null,plSK,plEd=null,plWho=[],plEmos=[],plLevel=null,plQ="",plW="",plOpen=null,plSort=-1,plNT=0,plNDirty=false,PSCR=0,plReady=false;
 
 let db=null,canWrite=true,lastDel=null,tTimer=0;
@@ -1314,7 +1375,7 @@ function renderGrid(){
     const dt=new Date(vy,vm,d),k=key(dt),dow=dt.getDay();
     const hol=!HID.has("holiday")&&CUR.some(e=>catOf(e)==="holiday"&&covers(e,k));
     const cls=["cell",k===today?"today":"",k<today?"past":"",k===sel?"sel":"",hol?"hol":"",CELL.x&&hasX(k,CUR)?"xd":"",SHIT.has(k)?"srhit":""].join(" ");
-    h+=`<button class="${cls}" data-k="${k}" aria-label="${vm+1}月${d}日"><span class="n">${d}</span>${JR[k]&&CELL.j?`<span class="jm" title="有紀錄" aria-label="有紀錄">✎</span>`:""}${tapes(k,dow,d)}${chMark(k)}</button>`;
+    h+=`<button class="${cls}" data-k="${k}" aria-label="${vm+1}月${d}日"><span class="n">${d}</span>${(JR[k]||plHas(k))&&CELL.j?`<span class="jm" title="有紀錄" aria-label="有紀錄">✎</span>`:""}${tapes(k,dow,d)}${chMark(k)}</button>`;
   }
   const tail=(7-(lead+days)%7)%7;
   for(let i=0;i<tail;i++)h+=`<div class="cell pad" aria-hidden="true"></div>`;
@@ -4183,6 +4244,8 @@ function plNorm(d,id){
   return e;
 }
 function plLabel(e){const t=(e.place||e.what||e.after||"").replace(/\s+/g," ").trim();return t.length>18?t.slice(0,18)+"…":(t||"這則紀錄")}
+/* 月曆格子的 ✎：這天有沒有寫同儕紀錄 */
+function plHas(k){return PL_ON&&PL.some(e=>e.date===k)}
 function plDayFmt(s){if(!okDate(s))return {d:"沒有日期",w:""};const y=Number(s.slice(0,4));return {d:(y!==Number(today.slice(0,4))?y+"/":"")+md(s),w:wd(s)}}
 function plFull(s){return okDate(s)?Number(s.slice(0,4))+"/"+md(s)+"（"+wd(s)+"）":"沒有日期"}
 function plHL(t){t=String(t||"");const q=plQ.trim();if(!q)return esc(t);const lo=t.toLowerCase(),ql=q.toLowerCase();let out="",i=0,j;while((j=lo.indexOf(ql,i))>=0){out+=esc(t.slice(i,j))+"<mark>"+esc(t.slice(j,j+q.length))+"</mark>";i=j+q.length}return out+esc(t.slice(i))}
@@ -4204,6 +4267,7 @@ function plSetMode(on){
   if(on===pmode)return;
   if(on){if(fmode){FSCR.f=window.scrollY||window.pageYOffset||0;fmode=false;document.body.classList.remove("fmode")}else FSCR.m=window.scrollY||window.pageYOffset||0}
   else PSCR=window.scrollY||window.pageYOffset||0;
+  if(on)plCalTo(okDate(sel)?sel:today);
   pmode=on;document.body.classList.toggle("pmode",on);
   if(on){plRender();try{window.scrollTo(0,0)}catch(_){}}
   frSw();frSnap();
@@ -4225,7 +4289,54 @@ function plRender(){
   const S=plS();
   $("plttl").textContent=S.title;
   v.querySelectorAll("[data-ptx]").forEach(el=>{const k=el.dataset.ptx;let t="";if(k==="sub")t=S.sub||PL_SUB;else if(k.startsWith("c:"))t=plCn(k.slice(2),S);else if(k.startsWith("f:"))t=plFn(k.slice(2),S);if(t&&el.textContent!==t)el.textContent=t});
-  plStats();plList(S);plCfg(S);plFormChips(S);plFieldVis(S);plLay();
+  plStats();plCal(S);plList(S);plCfg(S);plFormChips(S);plFieldVis(S);plLay();
+}
+
+/* ---------- 大月曆：跟我的行事曆一樣的格子，點一天在下面看那天的紀錄 ---------- */
+function plCalTo(k){if(!okDate(k))return;plSel=k;const d=pd(k);plY=d.getFullYear();plM=d.getMonth()}
+function plByDay(){const by={};PL.forEach(e=>{if(okDate(e.date))(by[e.date]=by[e.date]||[]).push(e)});Object.keys(by).forEach(k=>by[k].sort((a,b)=>(a.ts||0)-(b.ts||0)));return by}
+function plTape(e){
+  /* 手機格子窄：上一行寫人名、下一行寫標題；電腦一行寫完 */
+  const lab=plLabel(e),w=e.who,full=(w.length?w.join("、")+"｜":"")+lab,nm=w.length?w[0]+(w.length>1?"等":""):"";
+  return `<div class="tape pltape l r" data-pid="${esc(e.id)}" style="${frTV(PL_BAR)}"><b><span class="full">${esc(full)}</span><span class="short">${nm?`<span class="plw">${esc(nm)}</span>`:""}<span class="plt">${esc(lab)}</span></span></b></div>`;
+}
+function plCal(S){
+  const g=$("plgrid");if(!g||!PL_ON||!pmode)return;
+  S=S||plS();if(!okDate(plSel))plCalTo(today);
+  $("plprev").disabled=mIdx(plY,plM)<=MIN_M;$("plnext").disabled=mIdx(plY,plM)>=MAX_M;
+  $("plmlabel").textContent=plY+" 年 "+(plM+1)+" 月";
+  const w=$("plwk"),wh=[0,1,2,3,4,5,6].map(i=>`<div>${WD[(i+WEEK_START)%7]}</div>`).join("");if(w._h!==wh){w.innerHTML=wh;w._h=wh}
+  const by=plByDay(),first=new Date(plY,plM,1),days=new Date(plY,plM+1,0).getDate(),lead=(first.getDay()-WEEK_START+7)%7,L=inst(plY),MAX=CELL.n;
+  let h="";
+  for(let i=0;i<lead;i++)h+=`<div class="cell pad" aria-hidden="true"></div>`;
+  for(let d=1;d<=days;d++){
+    const k=key(new Date(plY,plM,d)),list=by[k]||[];
+    const hol=!HID.has("holiday")&&L.some(e=>catOf(e)==="holiday"&&covers(e,k));
+    const cls=["cell",k===today?"today":"",k<today?"past":"",k===plSel?"sel":"",hol?"hol":""].filter(Boolean).join(" ");
+    h+=`<button class="${cls}" type="button" data-pk="${k}" aria-label="${plM+1}月${d}日${list.length?`，${list.length} 則`:""}"><span class="n">${d}</span>${list.length&&CELL.j?`<span class="jm" title="有紀錄" aria-hidden="true">✎</span>`:""}${list.slice(0,MAX).map(e=>plTape(e)).join("")}${list.length>MAX?`<div class="more">+${list.length-MAX}<span class="full"> 則</span></div>`:""}</button>`;
+  }
+  const tail=(7-(lead+days)%7)%7;
+  for(let i=0;i<tail;i++)h+=`<div class="cell pad" aria-hidden="true"></div>`;
+  g.innerHTML=h;
+  /* 月曆上面的名字列：只列對象名單上的名字；點名字可以改名字、調順序、從名單拿掉 */
+  const lg=$("plleg"),names=S.people,ed=canWrite&&!!db;
+  lg.innerHTML=(names.length||ed?`<span class="plgl">名字</span>`:"")+names.map(n=>ed?`<button type="button" class="plgb" data-pled="${esc(n)}" aria-label="編輯「${esc(n)}」">${esc(n)}</button>`:`<span class="plgb plgs">${esc(n)}</span>`).join("")+(ed?`<button type="button" class="plgb plgadd" data-pladd="1">＋ 加名字</button><span class="lghint">${names.length?"點名字可以改名字、調順序或從名單拿掉。":"名單是空的，按「＋ 加名字」加一個。"}</span>`:"");lg.hidden=!names.length&&!ed;
+  plDayP(S,by);
+}
+function plDayP(S,by){
+  const el=$("pldinfo");if(!el)return;
+  const k=plSel,list=(by||plByDay())[k]||[];
+  let h=`<h3 class="hand">${esc(md(k)+" "+wd(k)+(k===today?"・今天":""))}${list.length?`<span class="prog">${list.length} 則</span>`:""}</h3>`;
+  h+=list.length?list.map(e=>plEntHTML(e,S)).join(""):`<p class="empty">這天沒有紀錄。</p>`;
+  if(canWrite&&db)h+=`<button type="button" class="pbtn sm" data-pcal="add">＋ 在這天寫一則</button>`;
+  el.innerHTML=h;
+}
+function plCalAct(a){
+  if(a==="add"){plAddOn(plSel);plRet="panel";return}
+  if(a==="today")plCalTo(today);
+  else if(a==="prev"){if(mIdx(plY,plM)<=MIN_M)return;plM--;if(plM<0){plM=11;plY--}}
+  else if(a==="next"){if(mIdx(plY,plM)>=MAX_M)return;plM++;if(plM>11){plM=0;plY++}}
+  plCal(plS());
 }
 function plStats(){
   const el=$("plstats");if(!PL.length){el.innerHTML="";return}
@@ -4271,7 +4382,8 @@ function plCfg(S){
   $("pl-fields").innerHTML=PL_FIELDS.map(([k,n,g])=>`<li data-k="${k}"><label><input type="checkbox" data-pc="fshow" ${S.fhide[k]?"":"checked"} ${dis}>${esc(plFn(k,S))}${plFn(k,S)!==n?`<span class="porig">（原本：${esc(n)}）</span>`:""}${g?`<span class="porig">（${esc(PL_GROUPS[g])}）</span>`:""}</label><button type="button" class="x" data-pc="fren" aria-label="改「${esc(plFn(k,S))}」的名稱" ${dis}>✎</button></li>`).join("");
   const wc={};PL.forEach(e=>e.who.forEach(w=>wc[w]=(wc[w]||0)+1));
   const all=plPeople(S);
-  $("pl-people").innerHTML=all.length?all.map(n=>{const i=S.people.indexOf(n);return `<li data-n="${esc(n)}"><span class="pnm">${esc(n)}${wc[n]?`<span class="porig">（${wc[n]} 則）</span>`:""}${i<0?`<span class="porig">（只出現在紀錄裡）</span>`:""}</span>${i>=0?`<button type="button" class="x" data-pc="pup" aria-label="把「${esc(n)}」往上移" ${i>0&&!dis?"":"disabled"}>↑</button>`:""}<button type="button" class="x" data-pc="pren" aria-label="幫「${esc(n)}」改名" ${dis}>✎</button>${i>=0?`<button type="button" class="x" data-pc="pdel" aria-label="把「${esc(n)}」從名單拿掉" ${dis}>×</button>`:""}</li>`}).join(""):`<li><span class="pnm porig">名單是空的。</span></li>`;
+  const L=S.people.length;
+  $("pl-people").innerHTML=all.length?all.map(n=>{const i=S.people.indexOf(n);return `<li data-n="${esc(n)}"><span class="pnm">${esc(n)}${wc[n]?`<span class="porig">（${wc[n]} 則）</span>`:""}${i<0?`<span class="porig">（只出現在紀錄裡）</span>`:""}</span><button type="button" class="x" data-pc="pup" aria-label="${i<0?`把「${esc(n)}」放進名單`:`把「${esc(n)}」往上移`}" ${i!==0&&!dis?"":"disabled"}>↑</button><button type="button" class="x" data-pc="pdown" aria-label="把「${esc(n)}」往下移" ${i>=0&&i<L-1&&!dis?"":"disabled"}>↓</button><button type="button" class="x" data-pc="pren" aria-label="編輯「${esc(n)}」：名字、順序" ${dis}>✎</button>${i>=0?`<button type="button" class="x" data-pc="pdel" aria-label="把「${esc(n)}」從名單拿掉" ${dis}>×</button>`:""}</li>`}).join(""):`<li><span class="pnm porig">名單是空的。</span></li>`;
   $("pl-emos").innerHTML=S.emos.map((n,i)=>`<li data-i="${i}"><span class="pnm">${esc(n)}</span><button type="button" class="x" data-pc="eren" aria-label="改「${esc(n)}」" ${dis}>✎</button><button type="button" class="x" data-pc="edel" aria-label="拿掉「${esc(n)}」" ${dis}>×</button></li>`).join("");
   $("pl-emodef").hidden=!S.emoSet;
   ["pl-title","pl-tsave","pl-tabb","pl-ted","pl-padd","pl-paddb","pl-eadd","pl-eaddb","pl-emodef"].forEach(id=>{const el=$(id);if(el)el.disabled=!canWrite||!db});
@@ -4280,7 +4392,7 @@ function plCfg(S){
 /* ---------- 表單 ---------- */
 function plFormChips(S){
   S=S||plS();
-  const names=plPeople(S);plWho.forEach(w=>{if(!names.includes(w))names.push(w)});
+  const names=S.people.slice();plWho.forEach(w=>{if(!names.includes(w))names.push(w)});
   $("pf-who").innerHTML=names.length?names.map(n=>`<button type="button" class="pchip" data-pv="${esc(n)}" aria-pressed="${plWho.includes(n)}">${esc(n)}</button>`).join(""):`<span class="pmsg" style="margin:0">還沒有名字，先在下面加一個。</span>`;
   const em=S.emos.slice();plEmos.forEach(x=>{if(!em.includes(x))em.push(x)});
   $("pf-emos").innerHTML=em.map(x=>`<button type="button" class="pchip" data-pe="${esc(x)}" aria-pressed="${plEmos.includes(x)}">${esc(x)}</button>`).join("");
@@ -4330,6 +4442,7 @@ async function plSubmit(){
   if(!ok){msg.textContent="儲存失敗，請再試一次。";return}
   if(!plOpen)plOpen=new Set();plOpen.add(d.date);plSaveUI();
   const was=!!old;plReset();msg.textContent=was?"已更新。":"已儲存。";
+  if(plRet){plCalTo(d.date);plCal(plS());plBackCal();toast(msg.textContent,null)}
   if(plFiltering()&&!plShown().some(x=>x.id===id))msg.textContent+="（目前的篩選看不到它，按「清除篩選」就會出現）";
 }
 async function plDel(id){
@@ -4342,17 +4455,70 @@ async function plDel(id){
 }
 
 /* ---------- 設定：對象名單、情緒、欄位、名稱、畫面上的字 ---------- */
-async function plRenPerson(o,n){
-  n=String(n||"").trim().slice(0,12);if(!n)return "名字不能空白。";if(n===o)return;
-  const S=plS(),prev=PSET?JSON.parse(JSON.stringify(PSET)):null,ops=[];
-  const ppl=S.people.includes(o)?S.people.map(x=>x===o?n:x).filter((x,i,a)=>a.indexOf(x)===i):S.people.slice();
-  if(ppl.join("\u0001")!==S.people.join("\u0001")){if(!(await plSave({people:ppl})))return "剛剛沒存成功，請再試一次。";ops.push(prev?{path:"settings/plog",data:{...prev,at:new Date().toISOString()}}:{path:"settings/plog",del:true})}
-  let n2=0;
-  for(const e of PL.filter(x=>x.who.includes(o))){const raw=PLRAW[e.id];if(!raw)continue;const d={...raw,who:e.who.map(w=>w===o?n:w).filter((w,i,a)=>a.indexOf(w)===i),up:Date.now()};if(await write(()=>db.doc("plog/"+e.id).set(d))){ops.unshift({path:"plog/"+e.id,data:JSON.parse(JSON.stringify(raw))});n2++}else break}
-  if(plW===o)plW=n;plWho=plWho.map(w=>w===o?n:w).filter((w,i,a)=>a.indexOf(w)===i);
-  plRender();
-  toast(`已把「${o}」改成「${n}」${n2?`，${n2} 則紀錄一起改了`:""}`,ops.length?{ops}:null);
+/* 對象：改名字、顏色、順序（月曆上方的顏色對照、設定的對象名單都用這個） */
+async function plMove(n,dir){
+  const S=plS(),p=S.people.slice(),i=p.indexOf(n);
+  if(i<0){if(dir>0)return;p.push(n)}
+  else{const j=i+dir;if(j<0||j>=p.length)return;[p[i],p[j]]=[p[j],p[i]]}
+  await plSave({people:p});
 }
+async function plPersonSave(o,n,ppl){
+  n=String(n||"").trim().slice(0,12);if(!n)return "名字不能空白。";
+  if(!db||!canWrite)return;
+  const S=plS(),ren=n!==o;
+  let people=(ppl||S.people).slice();if(ren)people=people.map(x=>x===o?n:x);people=people.filter((x,i,a)=>a.indexOf(x)===i);
+  const moved=!!ppl&&ppl.join("\u0001")!==S.people.join("\u0001");
+  if(!ren&&!moved)return;
+  const prev=PSET?JSON.parse(JSON.stringify(PSET)):null,ops=[];
+  if(people.join("\u0001")!==S.people.join("\u0001")){
+    if(!(await plSave({people})))return "剛剛沒存成功，請再試一次。";
+    ops.push(prev?{path:"settings/plog",data:{...prev,at:new Date().toISOString()}}:{path:"settings/plog",del:true});
+  }
+  let n2=0;
+  if(ren){
+    for(const e of PL.filter(x=>x.who.includes(o))){const raw=PLRAW[e.id];if(!raw)continue;const d={...raw,who:e.who.map(w=>w===o?n:w).filter((w,i,a)=>a.indexOf(w)===i),up:Date.now()};if(await write(()=>db.doc("plog/"+e.id).set(d))){ops.unshift({path:"plog/"+e.id,data:JSON.parse(JSON.stringify(raw))});n2++}else break}
+    if(plW===o)plW=n;plWho=plWho.map(w=>w===o?n:w).filter((w,i,a)=>a.indexOf(w)===i);
+  }
+  plRender();
+  const parts=[];
+  if(ren)parts.push(`已把「${o}」改成「${n}」${n2?`，${n2} 則紀錄一起改了`:""}`);
+  if(moved)parts.push(`${ren?"":`「${o}」的`}順序改好了`);
+  toast(parts.join("；"),ops.length?{ops}:null);
+}
+async function plAddName(v){
+  v=String(v||"").trim().slice(0,12);if(!v)return "名字不能空白。";
+  const S=plS();if(S.people.includes(v))return `名單上已經有「${v}」了。`;
+  if(!(await plSave({people:S.people.concat(v)},`已把「${v}」加進對象名單。`)))return "剛剛沒存成功，請再試一次。";
+}
+function plPDlgOpen(n){
+  if(!canWrite||!db)return;const d=$("pldlg");if(!d)return;
+  if(!n){
+    pDlg={add:true};
+    d.innerHTML=`<form autocomplete="off"><h3 class="hand">加一個名字</h3>
+<label class="vfl">名字<input data-plp="name" maxlength="12" placeholder="例如：同學的名字" enterkeyhint="done" autofocus></label>
+<p class="err" data-plp="err" hidden></p>
+<div class="bkb"><button type="submit" class="tdp">加入名單</button><button type="button" class="mb2" data-plp="no">取消</button></div></form>`;
+  }else{
+    const S=plS(),on=S.people.includes(n);pDlg={o:n,ppl:S.people.slice(),merge:""};
+    d.innerHTML=`<form autocomplete="off"><h3 class="hand" tabindex="-1" autofocus>編輯「${esc(n)}」</h3>
+<label class="vfl">名字<input data-plp="name" maxlength="12" value="${esc(n)}"></label>
+<div class="plps"><span class="plpl">順序</span><div class="plpo"><span id="pld-pos"></span><button type="button" class="mb2" data-plp="up">往前</button><button type="button" class="mb2" data-plp="down">往後</button></div></div>
+${on?`<div class="plps"><span class="plpl">從名單拿掉</span><p class="plph">寫過的紀錄不受影響，名字還是會留在那些紀錄裡。</p><div><button type="button" class="mb2 plrm" data-plp="rm">從名單拿掉</button></div></div>`:`<p class="plph">「${esc(n)}」只出現在紀錄裡，還不在對象名單上；按「往前」就會放進名單。</p>`}
+<p class="err" data-plp="err" hidden></p>
+<div class="bkb"><button type="submit" class="tdp">儲存</button><button type="button" class="mb2" data-plp="no">取消</button></div></form>`;
+    plPDlgR();
+  }
+  try{d.showModal()}catch(_){d.setAttribute("open","")}
+}
+function plPDlgR(){
+  const d=$("pldlg");if(!d||!pDlg||pDlg.add)return;
+  const p=pDlg.ppl,i=p.indexOf(pDlg.o);
+  $("pld-pos").textContent=i<0?"不在對象名單裡（排在名單後面）":`對象名單第 ${i+1} 個（共 ${p.length} 個）`;
+  d.querySelector('[data-plp="up"]').disabled=i===0;
+  d.querySelector('[data-plp="down"]').disabled=i<0||i>=p.length-1;
+}
+function plPDlgClose(){pDlg=null;const d=$("pldlg");if(!d)return;try{if(d.open)d.close()}catch(_){}d.removeAttribute("open");d.innerHTML=""}
+function plBackCal(){const el=$(plRet==="panel"?"pldet":"plcal");plRet="";try{if(el)el.scrollIntoView({block:"start"})}catch(_){}}
 function plTextDlg(k){
   if(!canWrite||!db)return;const S=plS();let cur,def,mx=24,save;
   if(k==="sub"){def=PL_SUB;cur=S.sub||PL_SUB;mx=200;save=v=>plSave({sub:v===PL_SUB?"":v.slice(0,200)},"已修改。")}
@@ -4408,14 +4574,14 @@ function plDayHTML(k){
   return `<p class="sub">${esc(S.tab)}</p><div class="evs plevs">${list.map(e=>{const meta=[e.emos.join("、"),e.level?`情緒強度 ${e.level}/10`:""].filter(Boolean).join("・");return `<div class="ev plrow" data-pid="${esc(e.id)}"><span class="dot pldot" aria-hidden="true"></span><div><div class="ti">${esc((e.who.length?e.who.join("、")+"｜":"")+plLabel(e))}</div>${meta?`<div class="prog" style="margin:0">${esc(meta)}</div>`:""}</div><div class="ebs"><button class="eb" type="button" data-pact="open" data-pid="${esc(e.id)}">到${esc(S.tab)}看</button></div></div>`}).join("")}</div>${canWrite&&db?`<button class="mb2 addev" type="button" data-pact="add" data-k="${esc(k)}">＋ 這天再記一筆${esc(S.tab)}</button>`:""}`;
 }
 function plGo(id){
-  vSwitch("p");const e=PL.find(x=>x.id===id);if(!e)return;
+  vSwitch("p");const e=PL.find(x=>x.id===id);if(!e)return;plCalTo(e.date);
   if(!plShown().some(x=>x.id===id)){plQ="";$("pl-q").value="";plW=""}
   plOpenCard("list");if(!plOpen)plOpen=new Set();plOpen.add(e.date);plSaveUI();plRender();
   const el=[...document.querySelectorAll("#pl-list .pent")].find(x=>x.dataset.pid===id);
   if(el){try{el.scrollIntoView({block:"start"})}catch(_){}srFlash(el)}
 }
 function plAddOn(k){
-  vSwitch("p");if(plEd)plReset();plOpenCard("form");if(okDate(k))$("pf-date").value=k;plDraft();
+  plRet="";vSwitch("p");if(plEd)plReset();plOpenCard("form");if(okDate(k)){$("pf-date").value=k;if(k!==plSel){plCalTo(k);plCal(plS())}}plDraft();
   try{$("pc-form").scrollIntoView({block:"start"})}catch(_){}
 }
 function plSnapD(){try{return {on:pmode,ed:plEd,f:pmode||plEd?plCur():null}}catch(_){return {on:pmode}}}
@@ -4432,27 +4598,33 @@ if(PL_ON){
     const t=ev.target;if(!t||!t.closest)return;
     if(ted){const x=t.closest("[data-ptx]");if(x){ev.preventDefault();ev.stopPropagation();plTextDlg(x.dataset.ptx);return}}
     const hf=t.closest("[data-pfold]");if(hf&&!ted&&!t.closest("button,a,input,select,textarea,label")){plFoldTog(hf.dataset.pfold);return}
+    const tp=t.closest("#plgrid .pltape[data-pid]");
+    if(tp&&canWrite&&db&&PLRAW[tp.dataset.pid]){const c=tp.closest("button.cell"),id=tp.dataset.pid;if(c&&okDate(c.dataset.pk)&&c.dataset.pk!==plSel){plSel=c.dataset.pk;plCal(plS())}plRet="grid";plEdit(id);return}
+    const lb=t.closest("button[data-pled]");if(lb){plPDlgOpen(lb.dataset.pled);return}
+    if(t.closest("button[data-pladd]")){plPDlgOpen("");return}
+    const pk=t.closest("#plgrid button.cell");if(pk){if(okDate(pk.dataset.pk)){plSel=pk.dataset.pk;plCal(plS())}return}
+    const pcb=t.closest("button[data-pcal]");if(pcb){plCalAct(pcb.dataset.pcal);return}
     if(!db||!canWrite){const w=t.closest("[data-pw]");if(w){plW=w.dataset.pw;plList(plS())}return}
     const pvb=t.closest("[data-pv]");if(pvb){const v=pvb.dataset.pv;plWho=plWho.includes(v)?plWho.filter(x=>x!==v):plWho.concat(v);pvb.setAttribute("aria-pressed",String(plWho.includes(v)));plDraft();return}
     const pe=t.closest("[data-pe]");if(pe){const v=pe.dataset.pe;plEmos=plEmos.includes(v)?plEmos.filter(x=>x!==v):plEmos.concat(v);pe.setAttribute("aria-pressed",String(plEmos.includes(v)));plDraft();return}
     const pn=t.closest("[data-pn]");if(pn){const n=Number(pn.dataset.pn);plLevel=plLevel===n?null:n;plLevelR();plDraft();return}
     const w=t.closest("[data-pw]");if(w){plW=w.dataset.pw;plList(plS());return}
     const pa=t.closest("button[data-pa]");
-    if(pa){const ent=pa.closest(".pent"),id=ent&&ent.dataset.pid;if(!id)return;if(pa.dataset.pa==="edit")plEdit(id);else if(pa.dataset.pa==="del")plArm(pa,"確定刪除？",()=>plDel(id));return}
+    if(pa){const ent=pa.closest(".pent"),id=ent&&ent.dataset.pid;if(!id)return;if(pa.dataset.pa==="edit"){plRet=pa.closest("#pldinfo")?"panel":"";plEdit(id)}else if(pa.dataset.pa==="del")plArm(pa,"確定刪除？",()=>plDel(id));return}
     const pc=t.closest("button[data-pc]");
     if(pc){
       const S=plS(),li=pc.closest("li"),a=pc.dataset.pc;
       if(a==="fren"){const k=li.dataset.k;plTextDlg("f:"+k);return}
-      if(a==="pup"){const n=li.dataset.n,i=S.people.indexOf(n);if(i>0){const p=S.people.slice();[p[i-1],p[i]]=[p[i],p[i-1]];await plSave({people:p})}return}
-      if(a==="pren"){const n=li.dataset.n;frDlgOpen({title:"改名字",fields:[{l:"名字",v:n,max:12}],save:async([v])=>plRenPerson(n,v)});return}
+      if(a==="pup"||a==="pdown"){await plMove(li.dataset.n,a==="pup"?-1:1);return}
+      if(a==="pren"||a==="pedit"){plPDlgOpen(li.dataset.n);return}
       if(a==="pdel"){const n=li.dataset.n;plArm(pc,"拿掉？",()=>plSave({people:S.people.filter(x=>x!==n)},`已從名單拿掉「${n}」，寫過的紀錄不受影響`));return}
       if(a==="eren"){const i=Number(li.dataset.i),n=S.emos[i];if(n==null)return;frDlgOpen({title:"改情緒標籤",fields:[{l:"情緒",v:n,max:10}],save:async([v])=>{v=String(v||"").slice(0,10);if(!v)return "不能空白。";if(v===n)return;if(S.emos.includes(v))return `已經有「${v}」了。`;const em=S.emos.slice();em[i]=v;await plSave({emos:em},"已修改。")}});return}
       if(a==="edel"){const i=Number(li.dataset.i);plArm(pc,"拿掉？",()=>{const em=S.emos.slice();em.splice(i,1);plSave({emos:em},"已拿掉。")});return}
       return;
     }
     const id=t.closest("button[id]")&&t.closest("button[id]").id;
-    if(id==="pf-whob"){const i=$("pf-whoadd"),v=String(i.value||"").trim().slice(0,12);if(!v)return;if(!plWho.includes(v))plWho.push(v);i.value="";const S=plS();if(!plPeople(S).includes(v))await plSave({people:S.people.concat(v)});plFormChips(plS());plDraft();return}
-    if(id==="pf-cancel"){plReset();$("pf-msg").textContent="已取消編輯。";return}
+    if(id==="pf-whob"){const i=$("pf-whoadd"),v=String(i.value||"").trim().slice(0,12);if(!v)return;if(!plWho.includes(v))plWho.push(v);i.value="";const S=plS();if(!S.people.includes(v))await plSave({people:S.people.concat(v)});plFormChips(plS());plDraft();return}
+    if(id==="pf-cancel"){plReset();$("pf-msg").textContent="已取消編輯。";if(plRet)plBackCal();return}
     if(id==="pf-clear"){plArm(t.closest("button"),"確定清空？",()=>{const ed=plEd;plFill(ed&&PLRAW[ed]?plNorm(PLRAW[ed],ed):null);if(!ed)plDraftClear();$("pf-msg").textContent=ed?"已改回這則原本的內容。":"已清空。";frSnap()});return}
     if(id==="pl-fclr"){plQ="";$("pl-q").value="";plW="";plList(plS());return}
     if(id==="pl-sortb"){plSort=-plSort;plSaveUI();plList(plS());return}
@@ -4492,6 +4664,33 @@ if(PL_ON){
   });
   pv.addEventListener("toggle",ev=>{const d=ev.target;if(!d||!d.classList)return;if(d.id==="pf-og"){plGrow($("pf-orig"));return}if(!d.classList.contains("pday")||plFiltering())return;if(!plOpen)plOpen=new Set();if(d.open)plOpen.add(d.dataset.d);else plOpen.delete(d.dataset.d);plSaveUI();const ds=[...document.querySelectorAll("#pl-list .pday")];$("pl-openall").textContent=ds.every(x=>x.open)?"全部收起":"全部點開"},true);
   $("pform").addEventListener("submit",ev=>{ev.preventDefault();plSubmit()});
+  /* 編輯對象的小視窗：名字、顏色、順序先在視窗裡改，按「儲存」才一起存 */
+  {const dl=$("pldlg");
+  dl.addEventListener("cancel",ev=>{ev.preventDefault();plPDlgClose()});
+  dl.addEventListener("click",async ev=>{
+    if(ev.target===dl){const r=dl.getBoundingClientRect(),x=ev.clientX,y=ev.clientY;if(!(x||y)||x<r.left||x>r.right||y<r.top||y>r.bottom)plPDlgClose();return}
+    if(!pDlg)return;const t=ev.target;if(!t||!t.closest)return;
+    const b=t.closest("button[data-plp]");if(!b||b.disabled)return;const a=b.dataset.plp;
+    if(a==="no"){plPDlgClose();return}
+    if(a==="rm"){const n=pDlg.o;plArm(b,"確定拿掉？",()=>{plPDlgClose();const S=plS();plSave({people:S.people.filter(x=>x!==n)},`已從名單拿掉「${n}」，寫過的紀錄不受影響`)});return}
+    if(pDlg.add)return;
+    const p=pDlg.ppl,i=p.indexOf(pDlg.o);
+    if(a==="up"){if(i<0)p.push(pDlg.o);else if(i>0)[p[i-1],p[i]]=[p[i],p[i-1]];plPDlgR();return}
+    if(a==="down"){if(i>=0&&i<p.length-1)[p[i+1],p[i]]=[p[i],p[i+1]];plPDlgR();return}
+  });
+  dl.addEventListener("input",ev=>{if(pDlg&&ev.target&&ev.target.dataset&&ev.target.dataset.plp==="name"){pDlg.merge="";const e=dl.querySelector('[data-plp="err"]');if(e)e.hidden=true}});
+  dl.addEventListener("submit",async ev=>{
+    ev.preventDefault();if(!pDlg)return;
+    if(pDlg.add){const err=dl.querySelector('[data-plp="err"]'),btn=dl.querySelector(".tdp");btn.disabled=true;const e=await plAddName(dl.querySelector('[data-plp="name"]').value);btn.disabled=false;if(typeof e==="string"){err.textContent=e;err.hidden=false;return}plPDlgClose();return}
+    const o=pDlg.o,n=(dl.querySelector('[data-plp="name"]').value||"").trim().slice(0,12),err=dl.querySelector('[data-plp="err"]'),say=m=>{err.textContent=m;err.hidden=false};
+    if(!n){say("名字不能空白。");return}
+    if(n!==o&&plPeople(plS()).includes(n)&&pDlg.merge!==n){pDlg.merge=n;say(`已經有「${n}」了。儲存的話，兩個人的紀錄會合在一起；確定要合在一起，再按一次「儲存」。`);return}
+    const btn=dl.querySelector(".tdp");btn.disabled=true;
+    const e=await plPersonSave(o,n,pDlg.ppl);
+    btn.disabled=false;
+    if(typeof e==="string"){say(e);return}
+    plPDlgClose();
+  });}
   $("pl-notes").addEventListener("blur",()=>{if(plNDirty){clearTimeout(plNT);plSaveNotes()}});
   /* 我的行事曆當天清單裡的「到同儕紀錄看」「＋ 這天再記一筆」 */
   $("dinfo").addEventListener("click",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-pact]");if(!b)return;ev.preventDefault();ev.stopPropagation();if(b.dataset.pact==="open")plGo(b.dataset.pid);else if(b.dataset.pact==="add")plAddOn(b.dataset.k)},true);
@@ -4540,7 +4739,7 @@ const norm=(snap,fn)=>snap.docs.map(d=>({id:d.id,...(d.data()||{})})).filter(fn)
   db.collection("fdayx").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const v=d.data()||{};if(okDate(v.date)&&typeof v.x==="boolean")m[v.date]=v.x});FDX=m;frRender()},fail);
   db.doc("settings/friends").onSnapshot(s=>{const v=s.exists?s.data():null;FSET=v&&typeof v==="object"?v:null;renderGrid();renderDetail();frRender()},()=>{});
   if(PL_ON){
-  db.collection("plog").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const v=d.data();if(v&&typeof v==="object")m[d.id]=v});PLRAW=m;PL=Object.keys(m).map(id=>plNorm(m[id],id));plReady=true;if(plEd&&!m[plEd]){plEd=null;$("pc-form").classList.remove("pedit");$("pfmode").textContent="";$("pf-save").textContent="儲存紀錄";$("pf-cancel").hidden=true}plRender();renderDetail()},fail);
+  db.collection("plog").onSnapshot(s=>{const m={};s.docs.forEach(d=>{const v=d.data();if(v&&typeof v==="object")m[d.id]=v});PLRAW=m;PL=Object.keys(m).map(id=>plNorm(m[id],id));plReady=true;if(plEd&&!m[plEd]){plEd=null;$("pc-form").classList.remove("pedit");$("pfmode").textContent="";$("pf-save").textContent="儲存紀錄";$("pf-cancel").hidden=true}plRender();renderGrid();renderDetail()},fail);
   db.doc("settings/plog").onSnapshot(s=>{const v=s.exists?s.data():null;PSET=v&&typeof v==="object"?v:null;frSw();plRender();renderDetail()},()=>{});
   db.doc("settings/plognotes").onSnapshot(s=>{const v=s.exists?s.data():null;PNOTES=v&&typeof v.text==="string"?v.text:"";plNotesIn()},()=>{});
   }
